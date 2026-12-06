@@ -16,10 +16,12 @@
 
     <main class="container">
 
+        <!-- Welcome Section -->
         <section class="welcome">
             <div class="tag">SMARTER GROUP WORK</div>
 
-            <h1>Work together.<br>
+            <h1>
+                Work together.<br>
                 <span>Stay in sync.</span>
             </h1>
 
@@ -39,8 +41,11 @@
             </div>
         </section>
 
+
+        <!-- Group Forms and Availability -->
         <section class="form-section" id="formSection">
 
+            <!-- Create Group -->
             <div id="createForm" class="form-card hidden">
                 <h2>Create Your Group</h2>
                 <p>Start a new workspace for your assignment.</p>
@@ -59,6 +64,8 @@
                 </button>
             </div>
 
+
+            <!-- Join Group -->
             <div id="joinForm" class="form-card hidden">
                 <h2>Join Your Group</h2>
                 <p>Enter the invitation code shared by your leader.</p>
@@ -77,79 +84,195 @@
                 </button>
             </div>
 
+
+            <!-- Join Result -->
             <div id="result" class="result hidden"></div>
 
 
-<!-- Weekly Availability Screen -->
-<div id="availabilityForm" class="form-card hidden">
+            <!-- Weekly Availability -->
+            <div id="availabilityForm" class="form-card hidden">
 
-    <div class="availability-heading">
-        <span class="tag">MEMBER SETUP</span>
-        <h2>Weekly Availability</h2>
-        <p>Tell your group when you are available to work on assignments.</p>
-    </div>
+                <div class="availability-heading">
+                    <span class="tag">MEMBER SETUP</span>
+                    <h2>Weekly Availability</h2>
+                    <p>
+                        Tell your group when you are available
+                        to work on assignments.
+                    </p>
+                </div>
 
-    <label>Select Your Available Days</label>
+                <label>Select Your Available Days</label>
 
-    <div class="days-grid">
-        <label class="day-option">
-            <input type="checkbox" name="availableDay" value="Monday">
-            Monday
-        </label>
+                <div class="days-grid">
 
-        <label class="day-option">
-            <input type="checkbox" name="availableDay" value="Tuesday">
-            Tuesday
-        </label>
+                    <label class="day-option">
+                        <input type="checkbox" name="availableDay" value="Monday">
+                        Monday
+                    </label>
 
-        <label class="day-option">
-            <input type="checkbox" name="availableDay" value="Wednesday">
-            Wednesday
-        </label>
+                    <label class="day-option">
+                        <input type="checkbox" name="availableDay" value="Tuesday">
+                        Tuesday
+                    </label>
 
-        <label class="day-option">
-            <input type="checkbox" name="availableDay" value="Thursday">
-            Thursday
-        </label>
+                    <label class="day-option">
+                        <input type="checkbox" name="availableDay" value="Wednesday">
+                        Wednesday
+                    </label>
 
-        <label class="day-option">
-            <input type="checkbox" name="availableDay" value="Friday">
-            Friday
-        </label>
+                    <label class="day-option">
+                        <input type="checkbox" name="availableDay" value="Thursday">
+                        Thursday
+                    </label>
 
-        <label class="day-option">
-            <input type="checkbox" name="availableDay" value="Saturday">
-            Saturday
-        </label>
+                    <label class="day-option">
+                        <input type="checkbox" name="availableDay" value="Friday">
+                        Friday
+                    </label>
 
-        <label class="day-option">
-            <input type="checkbox" name="availableDay" value="Sunday">
-            Sunday
-        </label>
-    </div>
+                    <label class="day-option">
+                        <input type="checkbox" name="availableDay" value="Saturday">
+                        Saturday
+                    </label>
 
-    <label for="availableHours">Available Hours Per Week</label>
-    <input type="number" id="availableHours"
-        placeholder="Example: 10 hours"
-        min="1" max="168">
+                    <label class="day-option">
+                        <input type="checkbox" name="availableDay" value="Sunday">
+                        Sunday
+                    </label>
 
-    <button class="primary-btn full-btn"
-        onclick="submitAvailability()">
-        Submit Availability
-    </button>
-</div>
+                </div>
 
-<div id="availabilityResult" class="result hidden"></div>
+                <label for="availableHours">
+                    Available Hours Per Week
+                </label>
 
+                <input type="number" id="availableHours"
+                    placeholder="Example: 10 hours"
+                    min="1" max="168">
+
+                <button class="primary-btn full-btn"
+                    onclick="submitAvailability()">
+                    Submit Availability
+                </button>
+
+            </div>
+
+
+            <!-- Availability Result -->
+            <div id="availabilityResult" class="result hidden"></div>
 
         </section>
 
+
+        <!-- Group Dashboard: IMPORTANT - OUTSIDE formSection -->
+        <div id="dashboardScreen" class="dashboard-screen hidden">
+
+            <div class="dashboard-header">
+
+                <div>
+                    <span class="tag">GROUP WORKSPACE</span>
+                    <h2 id="dashboardGroupName">My Group</h2>
+                    <p>Manage your academic assignment in one place.</p>
+                </div>
+
+                <div class="member-profile">
+                    <div class="profile-icon">U</div>
+                    <span id="dashboardMemberName">Member</span>
+                </div>
+
+            </div>
+
+
+            <div class="dashboard-cards">
+
+                <!-- Group -->
+                <div class="dashboard-card">
+                    <span class="card-icon">👥</span>
+                    <h3>My Group</h3>
+                    <p id="groupCodeDisplay">Group Code: -</p>
+                    <span class="card-link">Group Workspace</span>
+                </div>
+
+
+                <!-- Availability -->
+                <div class="dashboard-card">
+                    <span class="card-icon">📅</span>
+                    <h3>My Availability</h3>
+                    <p id="availabilityDisplay">Not submitted</p>
+                    <span class="card-link">Weekly Availability</span>
+                </div>
+
+
+                <!-- Assignment -->
+                <div class="dashboard-card">
+                    <span class="card-icon">📋</span>
+                    <h3>Assignment Tasks</h3>
+                    <p>
+                        Break down your assignment into manageable tasks.
+                    </p>
+
+                    <button class="dashboard-btn"
+                        onclick="openAssignment()">
+                        View Assignment
+                    </button>
+                </div>
+
+
+                <!-- Allocation -->
+                <div class="dashboard-card">
+                    <span class="card-icon">⚖️</span>
+                    <h3>Task Allocation</h3>
+                    <p>
+                        View task assignments and member workloads.
+                    </p>
+
+                    <button class="dashboard-btn"
+                        onclick="showComingSoon('Task Allocation')">
+                        View Allocation
+                    </button>
+                </div>
+
+
+                <!-- Schedule -->
+                <div class="dashboard-card">
+                    <span class="card-icon">🗓️</span>
+                    <h3>Project Schedule</h3>
+                    <p>
+                        Track task progress and assignment deadlines.
+                    </p>
+
+                    <button class="dashboard-btn"
+                        onclick="showComingSoon('Project Schedule')">
+                        View Schedule
+                    </button>
+                </div>
+
+
+                <!-- Upload Assignment -->
+                <div class="dashboard-card upload-card">
+                    <span class="card-icon">📄</span>
+                    <h3>Upload Assignment</h3>
+                    <p>
+                        Upload your assignment brief in PDF format.
+                    </p>
+
+                    <button class="dashboard-btn"
+                        onclick="openAssignment()">
+                        Upload PDF
+                    </button>
+                </div>
+
+            </div>
+        </div>
+
     </main>
+
 
     <footer>
         <p>© 2026 TaskSync. Built for better teamwork.</p>
     </footer>
 
     <script src="app.js"></script>
+
 </body>
 </html>

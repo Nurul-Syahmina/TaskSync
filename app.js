@@ -1,9 +1,15 @@
 
 function showForm(type) {
+    // Hide welcome and all other screens
+    document.querySelector(".welcome").classList.add("hidden");
     document.getElementById("createForm").classList.add("hidden");
     document.getElementById("joinForm").classList.add("hidden");
     document.getElementById("result").classList.add("hidden");
+    document.getElementById("availabilityForm").classList.add("hidden");
+    document.getElementById("availabilityResult").classList.add("hidden");
+    document.getElementById("dashboardScreen").classList.add("hidden");
 
+    // Show selected form
     if (type === "create") {
         document.getElementById("createForm").classList.remove("hidden");
     } else {
@@ -62,6 +68,12 @@ function joinGroup() {
 
     localStorage.setItem("taskSyncMember", memberName);
 
+    // Hide Join Form and Welcome Screen
+    document.querySelector(".welcome").classList.add("hidden");
+    document.getElementById("joinForm").classList.add("hidden");
+    document.getElementById("createForm").classList.add("hidden");
+
+    // Show success screen only
     const result = document.getElementById("result");
 
     result.innerHTML = `
@@ -86,12 +98,15 @@ function openAvailability() {
     document.getElementById("availabilityForm").classList.remove("hidden");
 }
 
+
 function submitAvailability() {
     const selectedDays = Array.from(
         document.querySelectorAll('input[name="availableDay"]:checked')
     ).map(day => day.value);
 
-    const hours = Number(document.getElementById("availableHours").value);
+    const hours = Number(
+        document.getElementById("availableHours").value
+    );
 
     if (selectedDays.length === 0) {
         alert("Please select at least one available day.");
@@ -124,7 +139,57 @@ function submitAvailability() {
         <p>Available Days: ${selectedDays.join(", ")}</p>
         <p>Available Hours: <strong>${hours} hours per week</strong></p>
         <p>Your availability has been saved.</p>
+
+        <button class="primary-btn full-btn" onclick="goToDashboard()">
+            Go to Dashboard
+        </button>
     `;
 
     result.classList.remove("hidden");
 }
+
+
+
+function goToDashboard() {
+    const group = JSON.parse(
+        localStorage.getItem("taskSyncGroup")
+    );
+
+    const availability = JSON.parse(
+        localStorage.getItem("taskSyncAvailability")
+    );
+
+    const memberName = localStorage.getItem("taskSyncMember");
+
+    if (!group || !availability || !memberName) {
+        alert("Please complete your group and availability information first.");
+        return;
+    }
+
+    // Hide previous screens
+    document.querySelector(".welcome").classList.add("hidden");
+    document.getElementById("formSection").classList.add("hidden");
+
+    // Show dashboard
+    document.getElementById("dashboardScreen").classList.remove("hidden");
+
+    // Display group information
+    document.getElementById("dashboardGroupName").textContent = group.name;
+    document.getElementById("dashboardMemberName").textContent = memberName;
+
+    document.getElementById("groupCodeDisplay").textContent =
+        "Group Code: " + group.code;
+
+    document.getElementById("availabilityDisplay").textContent =
+        availability.days.join(", ") +
+        " | " + availability.hoursPerWeek + " hours/week";
+}
+
+function openAssignment() {
+    alert("Assignment Breakdown screen will be developed next.");
+}
+
+function showComingSoon(feature) {
+    alert(feature + " screen will be developed soon.");
+}
+
