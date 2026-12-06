@@ -1,0 +1,98 @@
+// Feature 2: explainable task allocation (generate, view, approve). Manual reassignment: POST /api/tasks/:id/allocate.
+const router = require("express").Router();
+const db = require("../config/db");
+const asyncHandler = require("../utils/asyncHandler");
+const { getAssignmentAccess } = require("../utils/access");
+const { withCapacity, allocate, summarize } = require("../services/allocation");
+
+async function loadMembers(teamId) {
+  const [rows] = await db.execute(`
+    SELECT u.id, u.name, tm.weekly_capacity_hours AS weeklyHours, tm.availability_set_at
+    FROM team_members tm JOIN users u ON u.id=tm.user_id WHERE tm.team_id=? ORDER BY u.id`, [teamId]);
+  return rows;
+}
+// Parent tasks with hours: the stored parent hours, or the sum of its subtasks if that is 0.
+async function loadParents(assignmentId) {
+  const [rows] = await db.execute(
+    "SELECT id, parent_task_id, code, title, estimated_hours FROM tasks WHERE assignment_id=? ORDER BY id", [assignmentId]);
+  const subHours = {};
+  rows.filter((t) => t.parent_task_id).forEach((t) => { subHours[t.parent_task_id] = (subHours[t.parent_task_id] || 0) + t.estimated_hours; });
+  const parents = rows.filter((t) => !t.parent_task_id).map((t) => ({
+    id: t.id, code: t.code, title: t.title, estHours: +(t.estimated_hours || subHours[t.id] || 0).toFixed(2) }));
+  return { parents, subtasks: rows.filter((t) => t.parent_task_id) };
+}
+
+router.post("/assignments/:assignmentId/generate", asyncHandler(async (req, res) => {
+  const a = await getAssignmentAccess(req.params.assignmentId, req.user.id);
+  if (!a) return res.status(404).json({ error: "Assignment not found" });
+  if (a.role !== "leader") return res.status(403).json({ error: "Group leader permission required" });
+  if (!["plan_approved", "allocation_proposed"].includes(a.stage)) {
+    return res.status(409).json({ error: `Allocation needs an approved plan and cannot be regenerated after approval (stage: ${a.stage})` });
+  }
+  if (!a.deadline) return res.status(400).json({ error: "Set the submission deadline first" });
+  const members = await loadMembers(a.team_id);
+  const missing = members.filter((m) => !m.availability_set_at).map((m) => m.name);
+  if (missing.length) return res.status(400).json({ error: "Every member must submit availability first", missing });
+
+  const { parents, subtasks } = await loadParents(a.id);
+  if (!parents.length) return res.status(400).json({ error: "The plan has no tasks" });
+  const result = allocate(parents, withCapacity(members, new Date(), a.deadline));
+
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    await conn.execute("DELETE al FROM task_allocations al JOIN tasks t ON t.id=al.task_id WHERE t.assignment_id=?", [a.id]);
+    const owner = {};
+    for (const x of result.assignments) {
+      owner[x.taskId] = x.memberId;
+      await conn.execute(
+        "INSERT INTO task_allocations (task_id,user_id,allocated_hours,allocated_by,explanation,approved) VALUES (?,?,?,?,?,0)",
+        [x.taskId, x.memberId, x.estHours, req.user.id, x.explanation]);
+    }
+    for (const s of subtasks) { // FR-18: subtasks follow their parent
+      if (!owner[s.parent_task_id]) continue;
+      await conn.execute(
+        "INSERT INTO task_allocations (task_id,user_id,allocated_hours,allocated_by,explanation,approved) VALUES (?,?,?,?,?,0)",
+        [s.id, owner[s.parent_task_id], s.estimated_hours, req.user.id, "Follows its parent task (same member)."]);
+    }
+    await conn.execute("UPDATE assignments SET stage='allocation_proposed' WHERE id=?", [a.id]);
+    await conn.commit();
+  } catch (e) { await conn.rollback(); throw e; }
+  finally { conn.release(); }
+  res.status(201).json({ stage: "allocation_proposed", ...result });
+}));
+
+router.get("/assignments/:assignmentId", asyncHandler(async (req, res) => {
+  const a = await getAssignmentAccess(req.params.assignmentId, req.user.id);
+  if (!a) return res.status(404).json({ error: "Assignment not found" });
+  const [rows] = await db.execute(`
+    SELECT t.id AS taskId, t.code, t.title, al.user_id AS memberId, u.name AS memberName,
+           al.allocated_hours AS estHours, al.explanation, al.approved
+    FROM tasks t JOIN task_allocations al ON al.task_id=t.id JOIN users u ON u.id=al.user_id
+    WHERE t.assignment_id=? AND t.parent_task_id IS NULL ORDER BY t.id`, [a.id]);
+  const members = withCapacity(await loadMembers(a.team_id), a.start_date || new Date(), a.deadline || new Date());
+  const loads = {}; rows.forEach((r) => { loads[r.memberId] = (loads[r.memberId] || 0) + r.estHours; });
+  const totalWork = +rows.reduce((s, r) => s + r.estHours, 0).toFixed(2);
+  res.json({ stage: a.stage, assignments: rows, ...summarize(loads, members, totalWork) });
+}));
+
+router.post("/assignments/:assignmentId/approve", asyncHandler(async (req, res) => {
+  const a = await getAssignmentAccess(req.params.assignmentId, req.user.id);
+  if (!a) return res.status(404).json({ error: "Assignment not found" });
+  if (a.role !== "leader") return res.status(403).json({ error: "Group leader permission required" });
+  if (a.stage !== "allocation_proposed") return res.status(409).json({ error: `Nothing to approve (stage: ${a.stage})` });
+  const { parents } = await loadParents(a.id);
+  const [assigned] = await db.execute(
+    "SELECT COUNT(*) AS n FROM task_allocations al JOIN tasks t ON t.id=al.task_id WHERE t.assignment_id=? AND t.parent_task_id IS NULL", [a.id]);
+  if (Number(assigned[0].n) !== parents.length) return res.status(400).json({ error: "Every parent task must be assigned before approval" });
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    await conn.execute("UPDATE task_allocations al JOIN tasks t ON t.id=al.task_id SET al.approved=1 WHERE t.assignment_id=?", [a.id]);
+    await conn.execute("UPDATE assignments SET stage='allocation_approved', start_date=CURDATE() WHERE id=?", [a.id]);
+    await conn.commit();
+  } catch (e) { await conn.rollback(); throw e; }
+  finally { conn.release(); }
+  res.json({ message: "Allocation approved", stage: "allocation_approved" });
+}));
+module.exports = router;

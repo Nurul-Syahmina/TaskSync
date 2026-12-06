@@ -1,0 +1,46 @@
+# TaskSync Backend
+
+REST API starter for TaskSync using Node.js, Express and MySQL.
+
+## Requirements
+- Node.js 20+
+- MySQL 8+
+- npm
+
+## Setup
+1. Create the database and tables (schema v2 replaces v1, so drop the old `tasksync` database first if you imported it):
+   ```bash
+   mysql -u root -p < database/schema.sql
+   ```
+2. Install dependencies:
+   ```bash
+   npm install
+   ```
+3. Copy `.env.example` to `.env` and set database credentials and a random JWT secret (32+ characters).
+4. Start the API:
+   ```bash
+   npm run dev
+   ```
+5. Check `GET http://localhost:4000/api/health`.
+
+## API overview
+See `docs/API_CONTRACT.md` for the full contract with request and response examples, the Gemini plan format, and the stage rules.
+
+Flow: start or join a group, members submit availability, the plan is saved and approved, the allocation is generated and approved, then Feature 3.
+
+Tests: `npm test` (allocation logic and plan validation, no database needed).
+
+## Important implementation notes
+- Passwords are hashed with bcrypt; passwords are never returned.
+- SQL calls use parameterised queries.
+- Team membership and leader permissions are checked on protected operations.
+- Allocations are made on parent tasks and copied to their subtasks, preserving the same assignee.
+- Workload warnings compare allocated hours against the member's weekly capacity.
+- Re-planning is currently a transparent baseline date-shift heuristic. It is not yet AI/dependency-aware; integrate the chosen AI scheduling service before describing it as intelligent re-planning.
+- PDF parsing, rubric extraction and Gemini integration are not included in this backend starter. Add these behind a dedicated service and validate uploaded files before enabling uploads.
+
+## Suggested next steps
+1. Add integration tests for auth, team access, allocation and proposal approval.
+2. Add PDF upload + extraction and Gemini prompt/service layer for assignment breakdown.
+3. Improve workload calculations to account for date ranges and weekly scheduling windows.
+4. Add rate limiting, refresh-token strategy, audit logs and production secrets management before deployment.

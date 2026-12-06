@@ -1,0 +1,69 @@
+# TaskSync API contract (v2)
+
+Base URL `http://localhost:4000/api`. Everything except `/health`, `/auth/start-group`, `/auth/join`, `/auth/register`
+and `/auth/login` needs `Authorization: Bearer <token>`. Errors look like `{ "error": "message" }`.
+"Group" in the UI = `team` in the API paths and database.
+
+## Stages (the integration rule)
+`assignments.stage` moves in one direction. A feature can only start when the previous stage is reached.
+
+| Stage | Set by | Next feature may start |
+|---|---|---|
+| `created` | leader creates the assignment | Feature 1 (save the plan) |
+| `plan_generated` | `POST /assignments/:id/plan` | leader review and deadline |
+| `plan_approved` | `POST /assignments/:id/plan/approve` | Feature 2 (generate allocation) |
+| `allocation_proposed` | `POST /allocation/assignments/:id/generate` or a manual reassign | leader review |
+| `allocation_approved` | `POST /allocation/assignments/:id/approve` | Feature 3 (baseline schedule) |
+| `schedule_active` | Feature 3 (Member 4) | re-planning |
+
+## Group (Member 2: create and join screens)
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| POST | `/auth/start-group` | `{ name, groupName }` | `{ token, user, team: { id, name, inviteCode, role } }` |
+| POST | `/auth/join` | `{ inviteCode, name }` | `{ token, user, team }` (409 if the name is taken in that group) |
+| GET | `/teams` | | groups of the caller, with `invite_code`, `role`, `availability_set_at` |
+| GET | `/teams/:teamId/members` | | `{ members: [{ id, name, role, weekly_capacity_hours, availability_set_at }] }` |
+| PUT | `/teams/:teamId/availability` | `{ weeklyCapacityHours }` | saves the caller's availability (FR-14, FR-15) |
+
+Keep the token in the browser. A member who loses it cannot sign back in (name-only join), which is fine for the demo.
+
+## Feature 1 (Member 3 sends the plan, Member 2 shows it)
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/assignments` | leader. `{ teamId, title, pdfName?, briefText?, deadline? }` |
+| POST | `/assignments/:id/plan` | leader. Saves the Gemini result (format below). Replaces any earlier plan. Allowed in `created` or `plan_generated` |
+| GET | `/assignments/:id` | `{ assignment, tasks, dependencies }` |
+| PATCH | `/assignments/:id` | leader. `{ title?, deadline? }`. Use this when Gemini finds no deadline |
+| POST | `/assignments/:id/plan/approve` | leader. Needs a deadline. Moves to `plan_approved` |
+
+Gemini result, sent as the body of `POST /assignments/:id/plan`:
+```json
+{
+  "deadline": "2027-07-16",
+  "requirements": ["Develop a web application"],
+  "gradingCriteria": [{ "name": "Functionality", "weight": 30 }],
+  "parentTasks": [
+    { "code": "T1", "title": "Requirements Analysis", "dependsOn": [],
+      "subtasks": [{ "title": "Analyse the brief", "estHours": 3 }, { "title": "Define requirements", "estHours": 3 }] },
+    { "code": "T2", "title": "System Design", "dependsOn": ["T1"],
+      "subtasks": [{ "title": "Design architecture", "estHours": 4 }] }
+  ]
+}
+```
+Rules enforced (400 if broken): codes `T1`, `T2`, ... are unique; `dependsOn` only lists earlier tasks; every parent has 1 to 20 subtasks; hours are positive; `deadline` is `YYYY-MM-DD` or `null`.
+
+## Feature 2 (Member 1 logic, Member 2 screens)
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/allocation/assignments/:id/generate` | leader. Needs `plan_approved` and every member's availability (400 with `missing` names otherwise). Returns `{ stage, assignments, summary, warnings, totalWork, totalCap }` |
+| GET | `/allocation/assignments/:id` | any member. Same shape, from saved data |
+| POST | `/tasks/:parentTaskId/allocate` | leader manual reassign. `{ userId, allocatedHours }`. Before approval only |
+| POST | `/allocation/assignments/:id/approve` | leader. Moves to `allocation_approved` and sets `start_date` |
+
+Each assignment: `{ taskId, code, title, memberId, memberName, estHours, explanation, approved }`.
+`warnings` holds the capacity messages (FR-20). Capacity = weekly hours x weeks from now (or `start_date`) to the deadline.
+
+## Feature 3 (Member 4)
+Existing endpoints: `POST /tasks/:id/progress`, `PATCH /tasks/:id`, and `/replanning/...`.
+`delay_reports` is in the schema. The current `/replanning` proposal is a placeholder date shift. It does not use
+dependencies and must be replaced by the dependency-aware re-planning logic before the demo.
