@@ -216,3 +216,52 @@ footer {
         max-width: 100%;
     }
 }
+
+
+/* Weekly Availability */
+
+.availability-heading h2 {
+    color: #6338D7;
+    margin: 15px 0 10px;
+}
+
+.availability-heading p {
+    color: #777;
+    line-height: 1.6;
+}
+
+.days-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin: 15px 0 25px;
+}
+
+.form-card .day-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px;
+    margin: 0;
+    background: #FAF9FF;
+    border: 1px solid #E4DDF7;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.form-card .day-option input {
+    width: auto;
+    accent-color: #6338D7;
+}
+
+.form-card .day-option:has(input:checked) {
+    background: #F0EBFF;
+    border-color: #6338D7;
+}
+
+@media (max-width: 500px) {
+    .days-grid {
+        grid-template-columns: 1fr;
+    }
+}

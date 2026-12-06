@@ -79,6 +79,69 @@
 
             <div id="result" class="result hidden"></div>
 
+
+<!-- Weekly Availability Screen -->
+<div id="availabilityForm" class="form-card hidden">
+
+    <div class="availability-heading">
+        <span class="tag">MEMBER SETUP</span>
+        <h2>Weekly Availability</h2>
+        <p>Tell your group when you are available to work on assignments.</p>
+    </div>
+
+    <label>Select Your Available Days</label>
+
+    <div class="days-grid">
+        <label class="day-option">
+            <input type="checkbox" name="availableDay" value="Monday">
+            Monday
+        </label>
+
+        <label class="day-option">
+            <input type="checkbox" name="availableDay" value="Tuesday">
+            Tuesday
+        </label>
+
+        <label class="day-option">
+            <input type="checkbox" name="availableDay" value="Wednesday">
+            Wednesday
+        </label>
+
+        <label class="day-option">
+            <input type="checkbox" name="availableDay" value="Thursday">
+            Thursday
+        </label>
+
+        <label class="day-option">
+            <input type="checkbox" name="availableDay" value="Friday">
+            Friday
+        </label>
+
+        <label class="day-option">
+            <input type="checkbox" name="availableDay" value="Saturday">
+            Saturday
+        </label>
+
+        <label class="day-option">
+            <input type="checkbox" name="availableDay" value="Sunday">
+            Sunday
+        </label>
+    </div>
+
+    <label for="availableHours">Available Hours Per Week</label>
+    <input type="number" id="availableHours"
+        placeholder="Example: 10 hours"
+        min="1" max="168">
+
+    <button class="primary-btn full-btn"
+        onclick="submitAvailability()">
+        Submit Availability
+    </button>
+</div>
+
+<div id="availabilityResult" class="result hidden"></div>
+
+
         </section>
 
     </main>
@@ -90,4 +153,3 @@
     <script src="app.js"></script>
 </body>
 </html>
-index.
