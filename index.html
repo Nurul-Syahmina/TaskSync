@@ -1,0 +1,93 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TaskSync - Group Assignment Manager</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header class="navbar">
+        <div class="logo">Task<span>Sync</span>.</div>
+        <div class="nav-text">Academic Group Management</div>
+    </header>
+
+    <main class="container">
+
+        <section class="welcome">
+            <div class="tag">SMARTER GROUP WORK</div>
+
+            <h1>Work together.<br>
+                <span>Stay in sync.</span>
+            </h1>
+
+            <p>
+                Manage your academic group assignments with ease.
+                Organise tasks, balance workloads and stay on schedule.
+            </p>
+
+            <div class="buttons">
+                <button class="primary-btn" onclick="showForm('create')">
+                    Create a Group
+                </button>
+
+                <button class="secondary-btn" onclick="showForm('join')">
+                    Join a Group
+                </button>
+            </div>
+        </section>
+
+        <section class="form-section" id="formSection">
+
+            <div id="createForm" class="form-card hidden">
+                <h2>Create Your Group</h2>
+                <p>Start a new workspace for your assignment.</p>
+
+                <label>Group Name</label>
+                <input type="text" id="groupName"
+                    placeholder="e.g. Multimedia Project Team">
+
+                <label>Your Name (Group Leader)</label>
+                <input type="text" id="leaderName"
+                    placeholder="Enter your name">
+
+                <button class="primary-btn full-btn"
+                    onclick="createGroup()">
+                    Create Group
+                </button>
+            </div>
+
+            <div id="joinForm" class="form-card hidden">
+                <h2>Join Your Group</h2>
+                <p>Enter the invitation code shared by your leader.</p>
+
+                <label>Your Name</label>
+                <input type="text" id="memberName"
+                    placeholder="Enter your name">
+
+                <label>Invitation Code</label>
+                <input type="text" id="groupCode"
+                    placeholder="e.g. TS1234">
+
+                <button class="primary-btn full-btn"
+                    onclick="joinGroup()">
+                    Join Group
+                </button>
+            </div>
+
+            <div id="result" class="result hidden"></div>
+
+        </section>
+
+    </main>
+
+    <footer>
+        <p>© 2026 TaskSync. Built for better teamwork.</p>
+    </footer>
+
+    <script src="app.js"></script>
+</body>
+</html>
+index.
