@@ -26,6 +26,9 @@
     --button-disabled-background: #E8E2F5;
     --button-disabled-foreground: #514B63;
     --button-hover-background: #4E28B5;
+    --allocation-warning-action-background: #6338D7;
+    --allocation-warning-action-hover: #4E28B5;
+    --allocation-warning-action-foreground: #FFFFFF;
     --placeholder-text: #9993A5;
     --font-body: "Inter", "Segoe UI Variable", "Segoe UI", Arial, sans-serif;
     --font-display: "Poppins", "Segoe UI Variable Display", "Segoe UI", sans-serif;
@@ -5809,6 +5812,9 @@ html[data-theme="dark"] {
     --button-disabled-background: #393252;
     --button-disabled-foreground: #E3DDF2;
     --button-hover-background: #4E28B5;
+    --allocation-warning-action-background: #7657C5;
+    --allocation-warning-action-hover: #6748AC;
+    --allocation-warning-action-foreground: #FFFFFF;
 }
 
 html[data-theme="dark"] body,
@@ -6576,6 +6582,10 @@ html[data-theme="dark"] :is(.tag, .workspace-tag, .assignment-tag, .demo-status,
 }
 
 #allocationScreen .allocation-capacity-warning {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 16px;
     min-width: 0;
     margin: 0;
     padding: 10px 13px;
@@ -6597,13 +6607,48 @@ html[data-theme="dark"] :is(.tag, .workspace-tag, .assignment-tag, .demo-status,
 html[data-theme="dark"] #allocationScreen .allocation-capacity-warning.warning-error {
     border-color: #754153;
     background: #462B3A;
-    color: #FFB0B8 !important;
+    color: #F0B7C0 !important;
 }
 
 html[data-theme="dark"] #allocationScreen .allocation-capacity-warning.warning-info {
     border-color: #6A5738;
     background: #3B3328;
     color: #FFD68A !important;
+}
+
+#allocationScreen .allocation-capacity-warning .allocation-warning-action {
+    grid-column: 2;
+    justify-self: end;
+    min-height: 38px;
+    margin: 0;
+    padding: 8px 14px;
+    border: 1px solid var(--allocation-warning-action-background) !important;
+    border-radius: 9px;
+    background: var(--allocation-warning-action-background) !important;
+    color: var(--allocation-warning-action-foreground) !important;
+    font-size: 13px !important;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+#allocationScreen .allocation-capacity-warning .allocation-warning-action:hover:not(:disabled) {
+    border-color: var(--allocation-warning-action-hover) !important;
+    background: var(--allocation-warning-action-hover) !important;
+}
+
+@media (max-width: 640px) {
+    #allocationScreen .allocation-capacity-warning {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 10px;
+    }
+
+    #allocationScreen .allocation-capacity-warning .allocation-warning-action {
+        grid-column: 1;
+        justify-self: start;
+        max-width: 100%;
+        white-space: normal;
+    }
 }
 
 #allocationScreen .allocation-workload-grid {
