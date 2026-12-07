@@ -557,12 +557,6 @@ footer {
     display: none !important;
 }
 
-/* Hide welcome and forms when dashboard appears */
-.container:has(#dashboardScreen:not(.hidden)) > .welcome,
-.container:has(#dashboardScreen:not(.hidden)) > #formSection {
-    display: none !important;
-}
-
 /* FINAL SCREEN LAYOUT FIX */
 
 html, body {
@@ -585,8 +579,9 @@ footer {
 .container {
     flex: 1;
     min-height: 0;
-    height: 0;
-    overflow: hidden;
+    height: auto;
+    overflow-y: auto;
+    overflow-x: hidden;
 }
 
 /* Dashboard visibility */
@@ -613,4 +608,59 @@ footer {
 /* Keep hidden screens hidden */
 .hidden {
     display: none !important;
+}
+
+/* DASHBOARD SCREEN FIX */
+
+.container.dashboard-active {
+    display: block;
+    width: 100%;
+    max-width: 1200px;
+    height: auto;
+    min-height: 0;
+    margin: 0 auto;
+    padding: 25px;
+    overflow-y: auto;
+}
+
+.container.dashboard-active .welcome,
+.container.dashboard-active #formSection {
+    display: none !important;
+}
+
+.container.dashboard-active #dashboardScreen {
+    display: flex;
+    width: 100%;
+    min-height: 100%;
+    flex-direction: column;
+    justify-content: center;
+    overflow: visible;
+}
+
+.container.dashboard-active .dashboard-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.container.dashboard-active .dashboard-card {
+    min-height: 190px;
+}
+
+@media (max-width: 750px) {
+    .container.dashboard-active .dashboard-cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+.back-btn {
+    background: #F0EBFF;
+    color: #6338D7;
+    padding: 9px 15px;
+    border: none;
+    border-radius: 8px;
+    font-size: 13px;
+    margin-bottom: 20px;
+    cursor: pointer;
+}
+
+.back-btn:hover {
+    background: #E4DAFF;
 }

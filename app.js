@@ -1,20 +1,24 @@
 
 function showForm(type) {
-    // Hide welcome and all other screens
-    document.querySelector(".welcome").classList.add("hidden");
+    document.querySelector(".welcome").classList.remove("hidden");
+
     document.getElementById("createForm").classList.add("hidden");
     document.getElementById("joinForm").classList.add("hidden");
     document.getElementById("result").classList.add("hidden");
     document.getElementById("availabilityForm").classList.add("hidden");
     document.getElementById("availabilityResult").classList.add("hidden");
-    document.getElementById("dashboardScreen").classList.add("hidden");
 
-    // Show selected form
     if (type === "create") {
         document.getElementById("createForm").classList.remove("hidden");
-    } else {
+    } 
+    else if (type === "join") {
         document.getElementById("joinForm").classList.remove("hidden");
     }
+}
+
+function backToJoinSuccess() {
+    document.getElementById("availabilityForm").classList.add("hidden");
+    document.getElementById("result").classList.remove("hidden");
 }
 
 function createGroup() {
@@ -170,12 +174,19 @@ function goToDashboard() {
     document.querySelector(".welcome").classList.add("hidden");
     document.getElementById("formSection").classList.add("hidden");
 
+    // Activate dashboard layout
+    document.querySelector(".container").classList.add("dashboard-active");
+
     // Show dashboard
     document.getElementById("dashboardScreen").classList.remove("hidden");
 
     // Display group information
     document.getElementById("dashboardGroupName").textContent = group.name;
+
     document.getElementById("dashboardMemberName").textContent = memberName;
+
+    document.getElementById("profileIcon").textContent =
+        memberName.charAt(0).toUpperCase();
 
     document.getElementById("groupCodeDisplay").textContent =
         "Group Code: " + group.code;
@@ -193,3 +204,6 @@ function showComingSoon(feature) {
     alert(feature + " screen will be developed soon.");
 }
 
+function showComingSoon(feature) {
+    alert(feature + " screen will be developed soon.");
+}

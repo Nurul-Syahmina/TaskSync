@@ -47,6 +47,9 @@
 
             <!-- Create Group -->
             <div id="createForm" class="form-card hidden">
+                <button class="back-btn" onclick="showForm('home')">
+    ← Back
+</button>
                 <h2>Create Your Group</h2>
                 <p>Start a new workspace for your assignment.</p>
 
@@ -67,6 +70,9 @@
 
             <!-- Join Group -->
             <div id="joinForm" class="form-card hidden">
+                <button class="back-btn" onclick="showForm('home')">
+    ← Back
+</button>
                 <h2>Join Your Group</h2>
                 <p>Enter the invitation code shared by your leader.</p>
 
@@ -91,6 +97,9 @@
 
             <!-- Weekly Availability -->
             <div id="availabilityForm" class="form-card hidden">
+                <button class="back-btn" onclick="backToJoinSuccess()">
+    ← Back
+</button>
 
                 <div class="availability-heading">
                     <span class="tag">MEMBER SETUP</span>
@@ -176,7 +185,7 @@
                 </div>
 
                 <div class="member-profile">
-                    <div class="profile-icon">U</div>
+                    <div class="profile-icon" id="profileIcon">U</div>
                     <span id="dashboardMemberName">Member</span>
                 </div>
 
