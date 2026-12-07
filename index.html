@@ -454,15 +454,16 @@
 
     <div class="assignment-container assignment-dashboard">
 
-        <div class="assignment-top">
-            <button class="back-btn" type="button" onclick="backFromAssignment()">Back</button>
-            <span class="assignment-tag">ASSIGNMENT MANAGEMENT</span>
-        </div>
-
-        <div class="assignment-heading">
-            <h2>Assignment Breakdown</h2>
-            <p>Review your assignment tasks and requirements.</p>
-        </div>
+        <header class="assignment-page-header">
+            <div class="assignment-top">
+                <button class="back-btn" type="button" onclick="backFromAssignment()">Back</button>
+                <span class="assignment-tag">ASSIGNMENT MANAGEMENT</span>
+            </div>
+            <div class="assignment-heading">
+                <h2>Assignment Breakdown</h2>
+                <p>Review your assignment tasks and requirements.</p>
+            </div>
+        </header>
 
         <div class="assignment-info">
             <div>
@@ -493,56 +494,27 @@
             <div id="assignmentTaskGrid" class="assignment-task-grid">
 
         <div class="assignment-task">
-            <div class="task-heading">
-                <h3>01. Research</h3>
-                <span>3 hours</span>
-            </div>
-            <p>Find information and study related topics.</p>
-            <ul>
-                <li>Identify project requirements</li>
-                <li>Research related applications</li>
-            </ul>
-            <small>Dependency: None</small>
+            <div class="assignment-task-heading"><span class="assignment-task-number">01</span><h3>Research</h3><span class="assignment-task-estimate">3 h</span></div>
+            <div class="assignment-subtask-section"><h4>Subtasks</h4><ul><li>Identify project requirements</li><li>Research related applications</li></ul></div>
+            <div class="assignment-task-dependencies"><span class="assignment-dependency-label">Depends on</span><div class="assignment-dependency-chips"><span class="assignment-dependency-chip">None</span></div></div>
         </div>
 
         <div class="assignment-task">
-            <div class="task-heading">
-                <h3>02. UI/UX Design</h3>
-                <span>5 hours</span>
-            </div>
-            <p>Create the user interface and design prototype.</p>
-            <ul>
-                <li>Create wireframes</li>
-                <li>Design application screens</li>
-                <li>Prepare prototype</li>
-            </ul>
-            <small>Dependency: Research</small>
+            <div class="assignment-task-heading"><span class="assignment-task-number">02</span><h3>UI/UX Design</h3><span class="assignment-task-estimate">5 h</span></div>
+            <div class="assignment-subtask-section"><h4>Subtasks</h4><ul><li>Create wireframes</li><li>Design application screens</li><li>Prepare prototype</li></ul></div>
+            <div class="assignment-task-dependencies"><span class="assignment-dependency-label">Depends on</span><div class="assignment-dependency-chips"><span class="assignment-dependency-chip">Research</span></div></div>
         </div>
 
         <div class="assignment-task">
-            <div class="task-heading">
-                <h3>03. Development</h3>
-                <span>8 hours</span>
-            </div>
-            <p>Develop the application based on the approved design.</p>
-            <ul>
-                <li>Develop application interface</li>
-                <li>Implement system functions</li>
-            </ul>
-            <small>Dependency: UI/UX Design</small>
+            <div class="assignment-task-heading"><span class="assignment-task-number">03</span><h3>Development</h3><span class="assignment-task-estimate">8 h</span></div>
+            <div class="assignment-subtask-section"><h4>Subtasks</h4><ul><li>Develop application interface</li><li>Implement system functions</li></ul></div>
+            <div class="assignment-task-dependencies"><span class="assignment-dependency-label">Depends on</span><div class="assignment-dependency-chips"><span class="assignment-dependency-chip">UI/UX Design</span></div></div>
         </div>
 
         <div class="assignment-task">
-            <div class="task-heading">
-                <h3>04. Testing</h3>
-                <span>3 hours</span>
-            </div>
-            <p>Test the application and fix errors.</p>
-            <ul>
-                <li>Perform functionality testing</li>
-                <li>Fix identified errors</li>
-            </ul>
-            <small>Dependency: Development</small>
+            <div class="assignment-task-heading"><span class="assignment-task-number">04</span><h3>Testing</h3><span class="assignment-task-estimate">3 h</span></div>
+            <div class="assignment-subtask-section"><h4>Subtasks</h4><ul><li>Perform functionality testing</li><li>Fix identified errors</li></ul></div>
+            <div class="assignment-task-dependencies"><span class="assignment-dependency-label">Depends on</span><div class="assignment-dependency-chips"><span class="assignment-dependency-chip">Development</span></div></div>
         </div>
             </div>
         </div>
@@ -571,18 +543,19 @@
         </div>
 
  
-<div class="approve-section">
-
-    <p>Review the generated tasks before approving the plan.</p>
-
-    <button class="primary-btn full-btn" onclick="openPlanReview()">
-        Edit Tasks
-    </button>
-
-    <button class="approve-btn" onclick="approveAssignmentPlan()">
-        Approve Task Plan
-    </button>
-
+<div id="assignmentPlanActions" class="approve-section">
+    <p id="assignmentPlanFeedback" role="status" aria-live="polite">Generate a plan from the uploaded assignment PDF.</p>
+    <div class="assignment-plan-buttons">
+        <button id="generateAssignmentPlanButton" class="primary-btn" type="button" onclick="generateAssignmentPlan()">
+            Generate Task Plan
+        </button>
+        <button id="reviewAssignmentPlanButton" class="secondary-btn hidden" type="button" onclick="openPlanReview()">
+            Review / Edit Plan
+        </button>
+        <button id="approveAssignmentPlanButton" class="approve-btn" type="button" onclick="approveAssignmentPlan()" hidden>
+            Approve Task Plan
+        </button>
+    </div>
 </div>
 
 
@@ -602,82 +575,25 @@
         <h2>Review Assignment Plan</h2>
         <p>Review and edit the tasks before approving the plan.</p>
 
-        <div class="review-info">
-            <p><strong>Assignment:</strong> Group Project</p>
-            <p><strong>Total Estimated Effort:</strong> 19 Hours</p>
-            <p><strong>Status:</strong> Pending Approval</p>
+        <div id="planReviewInfo" class="review-info">
+            <p>Load a saved assignment plan to review it.</p>
         </div>
 
-        <h3>Generated Tasks</h3>
+        <div id="planEditorFields" class="plan-editor-fields"></div>
 
-        <div class="review-task-grid">
-        <div class="review-task">
-            <h4>01. Research</h4>
-            <label>Task Description</label>
-            <input id="task1" value="Find information and study related topics.">
+        <h3>Parent tasks and subtasks</h3>
 
-            <label>Estimated Hours</label>
-            <input id="hours1" type="number" value="3">
-
-            <p>Subtasks:</p>
-            <ul>
-                <li>Identify project requirements</li>
-                <li>Research related applications</li>
-            </ul>
+        <div id="reviewTaskGrid" class="review-task-grid">
+            <p id="planReviewEmptyState" class="plan-review-feedback">Load an assignment with a saved plan before editing.</p>
         </div>
 
-        <div class="review-task">
-            <h4>02. UI/UX Design</h4>
-            <label>Task Description</label>
-            <input id="task2" value="Create the user interface and design prototype.">
+        <p id="planReviewFeedback" class="plan-review-feedback" role="status" aria-live="polite"></p>
 
-            <label>Estimated Hours</label>
-            <input id="hours2" type="number" value="5">
-
-            <p>Subtasks:</p>
-            <ul>
-                <li>Create wireframes</li>
-                <li>Design application screens</li>
-                <li>Prepare prototype</li>
-            </ul>
-        </div>
-
-        <div class="review-task">
-            <h4>03. Development</h4>
-            <label>Task Description</label>
-            <input id="task3" value="Develop the application based on the design.">
-
-            <label>Estimated Hours</label>
-            <input id="hours3" type="number" value="8">
-
-            <p>Subtasks:</p>
-            <ul>
-                <li>Develop frontend</li>
-                <li>Develop backend</li>
-            </ul>
-        </div>
-
-        <div class="review-task">
-            <h4>04. Testing</h4>
-            <label>Task Description</label>
-            <input id="task4" value="Test the application and fix errors.">
-
-            <label>Estimated Hours</label>
-            <input id="hours4" type="number" value="3">
-
-            <p>Subtasks:</p>
-            <ul>
-                <li>Perform application testing</li>
-                <li>Fix identified errors</li>
-            </ul>
-        </div>
-        </div>
-
-        <button class="primary-btn full-btn" onclick="savePlan()">
-            Save Changes
+        <button id="saveAssignmentPlanButton" class="primary-btn full-btn" type="button" onclick="savePlan()">
+            Save Plan Changes
         </button>
 
-        <button class="approve-btn full-btn" onclick="approvePlan()">
+        <button id="approveReviewedPlanButton" class="approve-btn full-btn" type="button" onclick="approvePlan()">
             ✓ Approve Plan
         </button>
 

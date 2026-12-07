@@ -1,5 +1,7 @@
 
 let pendingAssignmentUpload = null;
+let currentAssignmentDetail = null;
+let currentPlanData = null;
 
 function navigateTo(screenId) {
     const nextScreen = document.getElementById(screenId);
@@ -729,6 +731,7 @@ function formatAssignmentDeadline(value) {
 function renderAssignmentDetails(detail) {
     const assignment = detail?.assignment;
     if (!assignment) throw new Error("The server did not return assignment details.");
+    currentAssignmentDetail = detail;
     document.getElementById("assignmentTitleDisplay").textContent = assignment.title || "Untitled assignment";
     document.getElementById("assignmentDeadlineDisplay").textContent = formatAssignmentDeadline(assignment.deadline);
 
@@ -749,9 +752,11 @@ function renderAssignmentDetails(detail) {
     const taskGrid = document.getElementById("assignmentTaskGrid");
     const effort = parents.reduce((total, task) => total + (Number(task.estimated_hours) || 0), 0);
     document.getElementById("assignmentEffortDisplay").textContent = parents.length ? `${effort.toFixed(2).replace(/\.00$/, "")} Hours` : "Not generated";
-    document.getElementById("assignmentPlanStatus").textContent = assignment.stage === "plan_generated" || assignment.stage === "plan_approved"
-        ? "Saved plan"
-        : "No saved plan";
+    const hasPlan = parents.length > 0 || ["plan_generated", "plan_approved", "allocation_proposed", "allocation_approved", "schedule_active"].includes(assignment.stage);
+    document.getElementById("assignmentPlanStatus").textContent = ["plan_approved", "allocation_proposed", "allocation_approved", "schedule_active"].includes(assignment.stage)
+        ? "Approved plan"
+        : hasPlan ? "Saved plan" : "No saved plan";
+    renderAssignmentPlanActions(assignment, hasPlan);
 
     if (!parents.length) {
         taskGrid.innerHTML = '<p class="assignment-data-state">No saved task plan is available for this assignment yet.</p>';
@@ -763,8 +768,17 @@ function renderAssignmentDetails(detail) {
                 : "";
             const deps = dependencyNames.get(String(task.id)) || [];
             return `<article class="assignment-task">
-                <div class="task-heading"><h3>${String(index + 1).padStart(2, "0")}. ${escapeGroupText(task.title)}</h3><span>${Number(task.estimated_hours) || 0} hours</span></div>
-                ${subtaskList}<small>Dependency: ${escapeGroupText(deps.join(", ") || "None")}</small>
+                <div class="assignment-task-heading">
+                    <span class="assignment-task-number">${String(index + 1).padStart(2, "0")}</span>
+                    <h3>${escapeGroupText(task.title)}</h3>
+                    <span class="assignment-task-estimate">${Number(task.estimated_hours) || 0} h</span>
+                </div>
+                ${children.length ? `<div class="assignment-subtask-section"><h4>Subtasks</h4>${subtaskList}</div>` : ""}
+                <div class="assignment-task-dependencies"><span class="assignment-dependency-label">Depends on</span>
+                    <div class="assignment-dependency-chips">${deps.length
+                        ? deps.map(name => `<span class="assignment-dependency-chip">${escapeGroupText(name)}</span>`).join("")
+                        : '<span class="assignment-dependency-chip">None</span>'}</div>
+                </div>
             </article>`;
         }).join("");
     }
@@ -782,6 +796,41 @@ function renderAssignmentDetails(detail) {
         : '<p class="assignment-data-state">No requirements have been saved for this assignment.</p>';
 
     navigateTo("assignmentScreen");
+}
+
+function renderAssignmentPlanActions(assignment, hasPlan) {
+    const leader = Boolean(TaskSyncAuth?.isLeader);
+    const stage = assignment?.stage;
+    const canGenerate = leader && ["created", "plan_generated"].includes(stage);
+    const canEdit = leader && stage === "plan_generated";
+    const canApprove = leader && stage === "plan_generated";
+    const generateButton = document.getElementById("generateAssignmentPlanButton");
+    const reviewButton = document.getElementById("reviewAssignmentPlanButton");
+    const approveButton = document.getElementById("approveAssignmentPlanButton");
+    if (generateButton) {
+        generateButton.hidden = !canGenerate;
+        generateButton.classList.toggle("hidden", !canGenerate);
+        generateButton.classList.toggle("secondary-btn", stage === "plan_generated");
+        generateButton.classList.toggle("primary-btn", stage !== "plan_generated");
+        generateButton.textContent = stage === "plan_generated" ? "Regenerate Task Plan" : "Generate Task Plan";
+    }
+    if (reviewButton) {
+        reviewButton.classList.toggle("hidden", !canEdit);
+    }
+    if (approveButton) {
+        approveButton.hidden = !canApprove;
+        approveButton.classList.toggle("hidden", !canApprove);
+    }
+    const feedback = document.getElementById("assignmentPlanFeedback");
+    if (feedback) {
+        feedback.textContent = stage === "plan_approved"
+            ? "This task plan has been approved."
+            : hasPlan
+                ? "Review the saved plan and approve it when your group is ready."
+                : leader
+                    ? "Generate a plan from the uploaded assignment PDF."
+                    : "Only the team leader can generate, edit, or approve the task plan.";
+    }
 }
 
 async function viewAssignmentDetails(assignmentId) {
@@ -870,15 +919,125 @@ async function uploadAssignment() {
     }
 }
 
-function approveAssignmentPlan() {
-    localStorage.setItem("taskSyncPlanApproved", "true");
-
-    alert("Assignment task plan approved successfully!");
-    openAllocation();
+function planFromAssignmentDetail(detail) {
+    const assignment = detail?.assignment;
+    const tasks = Array.isArray(detail?.tasks) ? detail.tasks : [];
+    const parents = tasks.filter(task => task.parent_task_id == null);
+    const children = new Map();
+    tasks.filter(task => task.parent_task_id != null).forEach(task => {
+        const key = String(task.parent_task_id);
+        if (!children.has(key)) children.set(key, []);
+        children.get(key).push(task);
+    });
+    const dependsOn = new Map(parents.map(task => [String(task.id), []]));
+    (Array.isArray(detail?.dependencies) ? detail.dependencies : []).forEach(link => {
+        dependsOn.get(String(link.task_id))?.push(String(parents.find(task => String(task.id) === String(link.depends_on_task_id))?.code || ""));
+    });
+    return {
+        deadline: assignment?.deadline ? String(assignment.deadline).slice(0, 10) : null,
+        requirements: Array.isArray(assignment?.requirements) ? assignment.requirements : [],
+        gradingCriteria: Array.isArray(assignment?.grading_criteria) ? assignment.grading_criteria : [],
+        parentTasks: parents.map(task => ({
+            code: task.code,
+            title: task.title,
+            dependsOn: dependsOn.get(String(task.id)) || [],
+            subtasks: (children.get(String(task.id)) || []).map(child => ({
+                title: child.title,
+                estHours: Number(child.estimated_hours)
+            }))
+        }))
+    };
 }
 
+function setPlanReviewFeedback(message, isError = false) {
+    const feedback = document.getElementById("planReviewFeedback");
+    if (!feedback) return;
+    feedback.textContent = message;
+    feedback.classList.toggle("is-error", isError);
+    feedback.classList.toggle("is-success", Boolean(message) && !isError);
+}
+
+function setAssignmentPlanFeedback(message, isError = false) {
+    const feedback = document.getElementById("assignmentPlanFeedback");
+    if (!feedback) return;
+    feedback.textContent = message;
+    feedback.classList.toggle("is-error", isError);
+    feedback.classList.toggle("is-success", Boolean(message) && !isError);
+}
+
+function renderPlanEditor(plan) {
+    currentPlanData = JSON.parse(JSON.stringify(plan));
+    const assignment = currentAssignmentDetail?.assignment;
+    const info = document.getElementById("planReviewInfo");
+    const editor = document.getElementById("planEditorFields");
+    const taskGrid = document.getElementById("reviewTaskGrid");
+    const editable = TaskSyncAuth?.isLeader && assignment?.stage === "plan_generated";
+    const disabled = editable ? "" : " disabled";
+
+    if (info) {
+        const totalHours = plan.parentTasks.reduce((sum, parent) => sum + parent.subtasks.reduce((subtaskSum, subtask) => subtaskSum + Number(subtask.estHours || 0), 0), 0);
+        info.innerHTML = `<p><strong>Assignment:</strong> ${escapeGroupText(assignment?.title || "Assignment")}</p>
+            <p><strong>Total estimated effort:</strong> ${totalHours} hours</p>
+            <p><strong>Status:</strong> ${escapeGroupText(assignment?.stage || "plan_generated")}</p>`;
+    }
+
+    if (editor) {
+        const requirementText = plan.requirements.join("\n");
+        editor.innerHTML = `<label for="reviewPlanDeadline">Deadline</label>
+            <input id="reviewPlanDeadline" type="date" value="${escapeGroupText(plan.deadline || "")}"${disabled}>
+            <label for="reviewPlanRequirements">Requirements (one per line)</label>
+            <textarea id="reviewPlanRequirements" rows="4" maxlength="50049"${disabled}>${escapeGroupText(requirementText)}</textarea>
+            <h3>Grading criteria</h3>
+            <div class="review-criteria-grid">${plan.gradingCriteria.map((item, index) => `<div class="review-criterion" data-criterion-index="${index}">
+                <label for="reviewCriterionName${index}">Criterion</label>
+                <input id="reviewCriterionName${index}" data-criterion-name value="${escapeGroupText(item.name)}" maxlength="200"${disabled}>
+                <label for="reviewCriterionWeight${index}">Weight (%)</label>
+                <input id="reviewCriterionWeight${index}" data-criterion-weight type="number" min="0" max="100" step="any" value="${item.weight == null ? "" : escapeGroupText(item.weight)}"${disabled}>
+            </div>`).join("") || '<p class="plan-review-feedback">No grading criteria were found in the brief.</p>'}</div>`;
+    }
+
+    if (taskGrid) {
+        taskGrid.innerHTML = plan.parentTasks.map((parent, parentIndex) => `<article class="review-task" data-parent-index="${parentIndex}">
+            <h4>${escapeGroupText(parent.code)} · Parent task</h4>
+            <label for="reviewParentTitle${parentIndex}">Task title</label>
+            <input id="reviewParentTitle${parentIndex}" data-parent-title value="${escapeGroupText(parent.title)}" maxlength="180"${disabled}>
+            <label for="reviewParentDependencies${parentIndex}">Depends on (task codes, comma separated)</label>
+            <input id="reviewParentDependencies${parentIndex}" data-parent-dependencies value="${escapeGroupText(parent.dependsOn.join(", "))}" placeholder="e.g. T1, T2"${disabled}>
+            <p>Subtasks and estimates</p>
+            <div class="review-subtasks">${parent.subtasks.map((subtask, subtaskIndex) => `<div class="review-subtask" data-subtask-index="${subtaskIndex}">
+                <label for="reviewSubtaskTitle${parentIndex}_${subtaskIndex}">Subtask</label>
+                <input id="reviewSubtaskTitle${parentIndex}_${subtaskIndex}" data-subtask-title value="${escapeGroupText(subtask.title)}" maxlength="180"${disabled}>
+                <label for="reviewSubtaskHours${parentIndex}_${subtaskIndex}">Estimated hours</label>
+                <input id="reviewSubtaskHours${parentIndex}_${subtaskIndex}" data-subtask-hours type="number" min="0.01" max="500" step="any" value="${escapeGroupText(subtask.estHours)}"${disabled}>
+            </div>`).join("")}</div>
+        </article>`).join("");
+    }
+
+    for (const id of ["saveAssignmentPlanButton", "approveReviewedPlanButton"]) {
+        const button = document.getElementById(id);
+        if (button) {
+            button.hidden = !editable;
+            button.classList.toggle("hidden", !editable);
+        }
+    }
+}
 
 function openPlanReview() {
+    if (!currentAssignmentDetail?.assignment) {
+        setAssignmentUploadStatus("Select an assignment before opening plan review.", true);
+        navigateTo("uploadScreen");
+        return;
+    }
+    if (!TaskSyncAuth?.isLeader) {
+        document.getElementById("assignmentPlanFeedback").textContent = "Only the team leader can edit or approve the task plan.";
+        return;
+    }
+    if (!Array.isArray(currentAssignmentDetail.tasks) || !currentAssignmentDetail.tasks.some(task => task.parent_task_id == null)) {
+        setAssignmentPlanFeedback("Generate a plan before opening plan review.", true);
+        return;
+    }
+    renderPlanEditor(planFromAssignmentDetail(currentAssignmentDetail));
+    setPlanReviewFeedback("");
     navigateTo("planReviewScreen");
 }
 
@@ -886,40 +1045,180 @@ function backToAssignment() {
     navigateTo("assignmentScreen");
 }
 
-function savePlan(silent = false) {
-    const tasks = {
-        research: document.getElementById("task1").value,
-        design: document.getElementById("task2").value,
-        development: document.getElementById("task3").value,
-        testing: document.getElementById("task4").value
-    };
-
-    localStorage.setItem("taskSyncReviewedPlan", JSON.stringify(tasks));
-
-    const reviewedTasks = Array.from(document.querySelectorAll("#planReviewScreen .review-task"))
-        .map((card, index) => {
-            const name = card.querySelector("h4")?.textContent.replace(/^\s*\d+\.\s*/, "").trim()
-                || ["Research", "UI/UX Design", "Development", "Testing"][index]
-                || `Task ${index + 1}`;
-            const description = card.querySelector(`#task${index + 1}`)?.value.trim() || "";
-            const hours = Number(card.querySelector(`#hours${index + 1}`)?.value);
-            const subtasks = Array.from(card.querySelectorAll("li"), item => item.textContent.trim());
-            const breakdownCard = document.querySelectorAll("#assignmentScreen .assignment-task")[index];
-            const dependency = breakdownCard?.querySelector("small")?.textContent.replace(/^Dependency:\s*/i, "").trim() || "None";
-            return { id: `task-${index + 1}`, name, description, hours, subtasks, dependency };
-        });
-    localStorage.setItem("taskSyncReviewedTasks", JSON.stringify(reviewedTasks));
-
-    if (!silent) alert("Changes saved successfully!");
+function collectEditedPlan() {
+    if (!currentPlanData || !currentAssignmentDetail?.assignment) throw new Error("No saved plan is loaded for editing.");
+    const deadline = document.getElementById("reviewPlanDeadline")?.value || null;
+    const requirements = (document.getElementById("reviewPlanRequirements")?.value || "")
+        .split(/\r?\n/).map(item => item.trim()).filter(Boolean);
+    const gradingCriteria = Array.from(document.querySelectorAll("#planEditorFields .review-criterion"), row => {
+        const name = row.querySelector("[data-criterion-name]")?.value.trim() || "";
+        const weightText = row.querySelector("[data-criterion-weight]")?.value.trim() || "";
+        return { name, ...(weightText ? { weight: Number(weightText) } : {}) };
+    });
+    const parentTasks = Array.from(document.querySelectorAll("#reviewTaskGrid .review-task"), (card, index) => {
+        const original = currentPlanData.parentTasks[index];
+        return {
+            code: original.code,
+            title: card.querySelector("[data-parent-title]")?.value.trim() || "",
+            dependsOn: (card.querySelector("[data-parent-dependencies]")?.value || "").split(",").map(code => code.trim()).filter(Boolean),
+            subtasks: Array.from(card.querySelectorAll(".review-subtask"), subtask => ({
+                title: subtask.querySelector("[data-subtask-title]")?.value.trim() || "",
+                estHours: Number(subtask.querySelector("[data-subtask-hours]")?.value)
+            }))
+        };
+    });
+    return { deadline, requirements, gradingCriteria, parentTasks };
 }
 
-function approvePlan() {
-    savePlan(true);
+async function refreshCurrentAssignment() {
+    const id = Number(currentAssignmentDetail?.assignment?.id);
+    if (!Number.isSafeInteger(id) || id <= 0) throw new Error("The assignment ID is unavailable. Reload the assignment and try again.");
+    const detail = await TaskSyncAPI.get(`/assignments/${id}`);
+    renderAssignmentDetails(detail);
+    return detail;
+}
 
-    localStorage.setItem("taskSyncPlanApproved", "true");
+async function savePlanToBackend(assignmentId, plan) {
+    await TaskSyncAPI.post(`/assignments/${assignmentId}/plan`, plan);
+    const currentDeadline = currentAssignmentDetail?.assignment?.deadline
+        ? String(currentAssignmentDetail.assignment.deadline).slice(0, 10)
+        : "";
+    // Saving a plan fills a missing assignment deadline via COALESCE. PATCH is
+    // needed only to replace an already saved deadline.
+    if (currentDeadline && plan.deadline && plan.deadline !== currentDeadline) {
+        try {
+            await TaskSyncAPI.patch(`/assignments/${assignmentId}`, { deadline: plan.deadline });
+        } catch (error) {
+            throw new Error(`Plan changes were saved, but the assignment deadline could not be updated: ${error.message || "request failed"}`);
+        }
+    }
+}
 
-    alert("Assignment plan approved successfully. Review the task allocation next.");
-    openAllocation();
+async function generateAssignmentPlan() {
+    const assignment = currentAssignmentDetail?.assignment;
+    if (!assignment?.id) {
+        setAssignmentUploadStatus("Select a saved assignment before generating its plan.", true);
+        navigateTo("uploadScreen");
+        return;
+    }
+    if (!TaskSyncAuth?.isLeader) {
+        setAssignmentPlanFeedback("Only the team leader can generate the task plan.", true);
+        return;
+    }
+    const button = document.getElementById("generateAssignmentPlanButton");
+    if (button) button.disabled = true;
+    setAssignmentPlanFeedback("Generating and saving the task plan from the uploaded brief…");
+    try {
+        const result = await TaskSyncAPI.post(`/assignments/${Number(assignment.id)}/plan/generate`);
+        if (!result?.plan || !Array.isArray(result.plan.parentTasks)) throw new Error("The server returned an invalid generated plan response.");
+        try {
+            await refreshCurrentAssignment();
+            setAssignmentPlanFeedback("Task plan generated and saved. Review it before approval.");
+        } catch (refreshError) {
+            setAssignmentPlanFeedback(`Task plan was generated and saved, but details could not be refreshed: ${refreshError.message || "request failed"}`, true);
+        }
+    } catch (error) {
+        setAssignmentPlanFeedback(error.message || "Task plan generation failed.", true);
+    } finally {
+        if (button) button.disabled = false;
+    }
+}
+
+async function savePlan() {
+    if (!TaskSyncAuth?.isLeader) {
+        setPlanReviewFeedback("Only the team leader can save plan changes.", true);
+        return;
+    }
+    const assignmentId = Number(currentAssignmentDetail?.assignment?.id);
+    if (!Number.isSafeInteger(assignmentId) || assignmentId <= 0) {
+        setPlanReviewFeedback("The assignment ID is unavailable. Reload the assignment and try again.", true);
+        return;
+    }
+    const button = document.getElementById("saveAssignmentPlanButton");
+    if (button) button.disabled = true;
+    setPlanReviewFeedback("Saving plan changes…");
+    try {
+        const plan = collectEditedPlan();
+        await savePlanToBackend(assignmentId, plan);
+        try {
+            await refreshCurrentAssignment();
+            setAssignmentPlanFeedback("Plan changes saved successfully.");
+            setPlanReviewFeedback("Plan changes saved successfully.");
+        } catch (refreshError) {
+            setPlanReviewFeedback(`Plan changes were saved, but details could not be refreshed: ${refreshError.message || "request failed"}`, true);
+        }
+    } catch (error) {
+        setPlanReviewFeedback(error.message || "Could not save plan changes.", true);
+    } finally {
+        if (button) button.disabled = false;
+    }
+}
+
+async function approveAssignmentPlan() {
+    if (!TaskSyncAuth?.isLeader) {
+        setAssignmentPlanFeedback("Only the team leader can approve the task plan.", true);
+        return;
+    }
+    const assignmentId = Number(currentAssignmentDetail?.assignment?.id);
+    if (!Number.isSafeInteger(assignmentId) || assignmentId <= 0) {
+        setAssignmentPlanFeedback("The assignment ID is unavailable. Reload the assignment and try again.", true);
+        return;
+    }
+    const button = document.getElementById("approveAssignmentPlanButton");
+    if (button) button.disabled = true;
+    setAssignmentPlanFeedback("Approving the saved plan…");
+    try {
+        const result = await TaskSyncAPI.post(`/assignments/${assignmentId}/plan/approve`);
+        currentAssignmentDetail.assignment.stage = result?.stage || "plan_approved";
+        try {
+            await refreshCurrentAssignment();
+            setAssignmentPlanFeedback(result?.message || "Plan approved.");
+        } catch (refreshError) {
+            renderAssignmentDetails(currentAssignmentDetail);
+            setAssignmentPlanFeedback(`Plan approved, but details could not be refreshed: ${refreshError.message || "request failed"}`, true);
+        }
+    } catch (error) {
+        setAssignmentPlanFeedback(error.message || "Could not approve the task plan.", true);
+    } finally {
+        if (button) button.disabled = false;
+    }
+}
+
+async function approvePlan() {
+    if (!TaskSyncAuth?.isLeader) {
+        setPlanReviewFeedback("Only the team leader can approve the task plan.", true);
+        return;
+    }
+    const saveButton = document.getElementById("saveAssignmentPlanButton");
+    const approveButton = document.getElementById("approveReviewedPlanButton");
+    if (saveButton) saveButton.disabled = true;
+    if (approveButton) approveButton.disabled = true;
+    setPlanReviewFeedback("Saving your edits before approval…");
+    let planSaved = false;
+    try {
+        const assignmentId = Number(currentAssignmentDetail?.assignment?.id);
+        const plan = collectEditedPlan();
+        await savePlanToBackend(assignmentId, plan);
+        planSaved = true;
+        const result = await TaskSyncAPI.post(`/assignments/${assignmentId}/plan/approve`);
+        currentAssignmentDetail.assignment.stage = result?.stage || "plan_approved";
+        try {
+            const detail = await TaskSyncAPI.get(`/assignments/${assignmentId}`);
+            renderAssignmentDetails(detail);
+            setAssignmentPlanFeedback("Plan changes saved and approved.");
+        } catch (refreshError) {
+            renderAssignmentDetails(currentAssignmentDetail);
+            setAssignmentPlanFeedback(`Plan approved, but details could not be refreshed: ${refreshError.message || "request failed"}`, true);
+        }
+    } catch (error) {
+        const message = planSaved
+            ? `Plan changes were saved, but approval failed: ${error.message || "request failed"}`
+            : error.message || "Could not save and approve the plan.";
+        setPlanReviewFeedback(message, true);
+    } finally {
+        if (saveButton) saveButton.disabled = false;
+        if (approveButton) approveButton.disabled = false;
+    }
 }
 
 async function saveMemberAvailability() {

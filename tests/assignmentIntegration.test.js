@@ -27,7 +27,7 @@ class MockFormData {
   append(name, value, filename) { this.entries.push({ name, value, filename }); }
 }
 
-function createHarness({ post, get, role = "leader" } = {}) {
+function createHarness({ post, get, role = "leader", selectorResults = {} } = {}) {
   const elements = new Map();
   const calls = [];
   const document = {
@@ -38,7 +38,7 @@ function createHarness({ post, get, role = "leader" } = {}) {
       return elements.get(id);
     },
     querySelector() { return makeElement(); },
-    querySelectorAll() { return []; },
+    querySelectorAll(selector) { return selectorResults[selector] || []; },
     addEventListener() {}
   };
   const sandbox = {
@@ -55,7 +55,8 @@ function createHarness({ post, get, role = "leader" } = {}) {
     },
     TaskSyncAPI: {
       async post(url, body) { calls.push({ method: "POST", url, body }); return post(url, body); },
-      async get(url) { calls.push({ method: "GET", url }); return get(url); }
+      async get(url) { calls.push({ method: "GET", url }); return get(url); },
+      async patch(url, body) { calls.push({ method: "PATCH", url, body }); return { message: "Assignment updated" }; }
     }
   };
   sandbox.globalThis = sandbox;
@@ -77,6 +78,59 @@ const savedDetail = {
   tasks: [],
   dependencies: []
 };
+
+const plannedDetail = {
+  assignment: {
+    id: 93, team_id: 27, title: "Ethics Case Study", stage: "plan_generated",
+    deadline: "2026-11-18T15:59:59.000Z", requirements: ["At least three ethical values"],
+    grading_criteria: [{ name: "Ethical analysis", weight: 30 }]
+  },
+  tasks: [
+    { id: 101, assignment_id: 93, parent_task_id: null, code: "T1", title: "Research", estimated_hours: 5 },
+    { id: 102, assignment_id: 93, parent_task_id: 101, title: "Review the brief", estimated_hours: 2 },
+    { id: 103, assignment_id: 93, parent_task_id: 101, title: "Find sources", estimated_hours: 3 }
+  ],
+  dependencies: []
+};
+
+const editedPlan = {
+  deadline: "2026-11-20",
+  requirements: ["At least three ethical values", "Use specific scenes"],
+  gradingCriteria: [{ name: "Ethical analysis revised", weight: 35 }],
+  parentTasks: [{
+    code: "T1", title: "Research revised", dependsOn: [],
+    subtasks: [{ title: "Review updated brief", estHours: 2.5 }, { title: "Find updated sources", estHours: 3 }]
+  }]
+};
+
+function planEditorSelectors() {
+  const subtaskRows = editedPlan.parentTasks[0].subtasks.map(item => ({
+    querySelector(selector) {
+      return selector === "[data-subtask-title]"
+        ? { value: item.title }
+        : selector === "[data-subtask-hours]" ? { value: String(item.estHours) } : null;
+    }
+  }));
+  const parentRow = {
+    querySelector(selector) {
+      return selector === "[data-parent-title]"
+        ? { value: editedPlan.parentTasks[0].title }
+        : selector === "[data-parent-dependencies]" ? { value: "" } : null;
+    },
+    querySelectorAll(selector) { return selector === ".review-subtask" ? subtaskRows : []; }
+  };
+  const criterion = {
+    querySelector(selector) {
+      return selector === "[data-criterion-name]"
+        ? { value: editedPlan.gradingCriteria[0].name }
+        : selector === "[data-criterion-weight]" ? { value: String(editedPlan.gradingCriteria[0].weight) } : null;
+    }
+  };
+  return {
+    "#planEditorFields .review-criterion": [criterion],
+    "#reviewTaskGrid .review-task": [parentRow]
+  };
+}
 
 test("creates assignment, uploads PDF with field pdf to returned ID, and retrieves saved details", async () => {
   const harness = createHarness({
@@ -192,4 +246,96 @@ test("shows assignment retrieval errors instead of displaying stale details", as
   assert.equal(harness.calls[0].url, "/assignments/93");
   assert.match(harness.elements.get("assignmentUploadStatus").textContent, /Assignment not found/);
   assert.equal(harness.sandbox.lastScreen, undefined);
+});
+
+test("generates a plan using the actual assignment ID and reloads the saved plan", async () => {
+  const generatedPlan = {
+    deadline: "2026-11-18", requirements: ["At least three ethical values"],
+    gradingCriteria: [{ name: "Ethical analysis", weight: 30 }],
+    parentTasks: [{ code: "T1", title: "Research", dependsOn: [], subtasks: [{ title: "Review the brief", estHours: 2 }] }]
+  };
+  const harness = createHarness({
+    post: async (url, body) => {
+      assert.equal(url, "/assignments/93/plan/generate");
+      assert.equal(body, undefined);
+      return { message: "Plan generated and saved", stage: "plan_generated", parentTasks: 1, plan: generatedPlan };
+    },
+    get: async url => {
+      assert.equal(url, "/assignments/93");
+      return plannedDetail;
+    }
+  });
+  harness.sandbox.renderAssignmentDetails(savedDetail);
+  await harness.sandbox.generateAssignmentPlan();
+
+  assert.deepEqual(harness.calls.map(call => call.url), ["/assignments/93/plan/generate", "/assignments/93"]);
+  assert.equal(harness.elements.get("assignmentPlanStatus").textContent, "Saved plan");
+  assert.equal(harness.elements.get("assignmentEffortDisplay").textContent, "5 Hours");
+  assert.match(harness.elements.get("assignmentTaskGrid").innerHTML, /Review the brief — 2 hours/);
+  assert.match(harness.elements.get("assignmentPlanFeedback").textContent, /generated and saved/i);
+});
+
+test("saves edited plan JSON through the supported endpoint and retrieves it again", async () => {
+  const harness = createHarness({
+    selectorResults: planEditorSelectors(),
+    post: async (url, body) => {
+      assert.equal(url, "/assignments/93/plan");
+      assert.deepEqual(JSON.parse(JSON.stringify(body)), editedPlan);
+      return { message: "Plan saved", stage: "plan_generated", parentTasks: 1 };
+    },
+    get: async url => {
+      assert.equal(url, "/assignments/93");
+      return plannedDetail;
+    }
+  });
+  harness.sandbox.renderAssignmentDetails(plannedDetail);
+  harness.sandbox.openPlanReview();
+  harness.sandbox.document.getElementById("reviewPlanDeadline").value = editedPlan.deadline;
+  harness.sandbox.document.getElementById("reviewPlanRequirements").value = editedPlan.requirements.join("\n");
+  await harness.sandbox.savePlan();
+
+  assert.deepEqual(harness.calls.map(call => call.method), ["POST", "PATCH", "GET"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(harness.calls[1].body)), { deadline: "2026-11-20" });
+  assert.equal(harness.sandbox.lastScreen, "assignmentScreen");
+  assert.match(harness.elements.get("assignmentPlanFeedback").textContent, /saved successfully/i);
+});
+
+test("approval saves current edits, calls leader approval endpoint, and reloads approved state", async () => {
+  const approvedDetail = { ...plannedDetail, assignment: { ...plannedDetail.assignment, deadline: "2026-11-20T15:59:59.000Z", stage: "plan_approved" } };
+  const harness = createHarness({
+    selectorResults: planEditorSelectors(),
+    post: async (url, body) => {
+      if (url === "/assignments/93/plan") {
+        assert.deepEqual(JSON.parse(JSON.stringify(body)), editedPlan);
+        return { message: "Plan saved", stage: "plan_generated", parentTasks: 1 };
+      }
+      if (url === "/assignments/93/plan/approve") {
+        assert.equal(body, undefined);
+        return { message: "Plan approved", stage: "plan_approved" };
+      }
+      assert.fail(`Unexpected POST ${url}`);
+    },
+    get: async () => approvedDetail
+  });
+  harness.sandbox.renderAssignmentDetails(plannedDetail);
+  harness.sandbox.openPlanReview();
+  harness.sandbox.document.getElementById("reviewPlanDeadline").value = editedPlan.deadline;
+  harness.sandbox.document.getElementById("reviewPlanRequirements").value = editedPlan.requirements.join("\n");
+  await harness.sandbox.approvePlan();
+
+  assert.deepEqual(harness.calls.map(call => call.url), ["/assignments/93/plan", "/assignments/93", "/assignments/93/plan/approve", "/assignments/93"]);
+  assert.equal(harness.elements.get("assignmentPlanStatus").textContent, "Approved plan");
+  assert.match(harness.elements.get("assignmentPlanFeedback").textContent, /saved and approved/i);
+});
+
+test("surfaces Gemini generation errors without changing the displayed saved plan", async () => {
+  const harness = createHarness({
+    post: async () => { throw Object.assign(new Error("Gemini is temporarily unavailable"), { status: 503 }); },
+    get: async () => plannedDetail
+  });
+  harness.sandbox.renderAssignmentDetails(plannedDetail);
+  await harness.sandbox.generateAssignmentPlan();
+  assert.equal(harness.calls.length, 1);
+  assert.match(harness.elements.get("assignmentPlanFeedback").textContent, /temporarily unavailable/);
+  assert.equal(harness.elements.get("assignmentPlanFeedback").classList.contains("is-error"), true);
 });
