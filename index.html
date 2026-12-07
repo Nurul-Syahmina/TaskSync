@@ -227,14 +227,18 @@
             <span class="card-icon">⚖️</span>
             <h3>Task Allocation</h3>
             <p>Manage member workloads.</p>
-            <button onclick="showComingSoon('Task Allocation')">View Allocation</button>
+           <button onclick="openAllocation()">
+    View Allocation
+</button>
         </div>
 
         <div class="workspace-card">
             <span class="card-icon">🗓️</span>
             <h3>Project Schedule</h3>
             <p>Track progress and deadlines.</p>
-            <button onclick="showComingSoon('Project Schedule')">View Schedule</button>
+           <button onclick="openSchedule()">
+                   View Schedule
+                </button>
         </div>
 
         <div class="workspace-card">
@@ -405,16 +409,442 @@
             </div>
         </div>
 
-        <div class="approve-section">
-            <p>Review the generated tasks before approving the plan.</p>
-            <button class="approve-btn" onclick="approveAssignmentPlan()">
-                Approve Task Plan
-            </button>
-        </div>
+ 
+<div class="approve-section">
+
+    <p>Review the generated tasks before approving the plan.</p>
+
+    <button class="primary-btn full-btn" onclick="openPlanReview()">
+        Edit Tasks
+    </button>
+
+    <button class="approve-btn" onclick="approveAssignmentPlan()">
+        Approve Task Plan
+    </button>
+
+</div>
+
 
     </div>
 </section>
 
+
+<!-- Assignment Plan Review Screen -->
+<section id="planReviewScreen" class="upload-screen hidden">
+
+    <div class="upload-card">
+
+        <button class="back-btn" onclick="backToAssignment()">
+            ← Back to Assignment Breakdown
+        </button>
+
+        <span class="tag">PLAN REVIEW</span>
+
+        <h2>Review Assignment Plan</h2>
+        <p>Review and edit the tasks before approving the plan.</p>
+
+        <div class="review-info">
+            <p><strong>Assignment:</strong> Group Project</p>
+            <p><strong>Total Estimated Effort:</strong> 19 Hours</p>
+            <p><strong>Status:</strong> Pending Approval</p>
+        </div>
+
+        <h3>Generated Tasks</h3>
+
+        <div class="review-task">
+            <h4>01. Research</h4>
+            <label>Task Description</label>
+            <input id="task1" value="Find information and study related topics.">
+
+            <label>Estimated Hours</label>
+            <input id="hours1" type="number" value="3">
+
+            <p>Subtasks:</p>
+            <ul>
+                <li>Identify project requirements</li>
+                <li>Research related applications</li>
+            </ul>
+        </div>
+
+        <div class="review-task">
+            <h4>02. UI/UX Design</h4>
+            <label>Task Description</label>
+            <input id="task2" value="Create the user interface and design prototype.">
+
+            <label>Estimated Hours</label>
+            <input id="hours2" type="number" value="5">
+
+            <p>Subtasks:</p>
+            <ul>
+                <li>Create wireframes</li>
+                <li>Design application screens</li>
+                <li>Prepare prototype</li>
+            </ul>
+        </div>
+
+        <div class="review-task">
+            <h4>03. Development</h4>
+            <label>Task Description</label>
+            <input id="task3" value="Develop the application based on the design.">
+
+            <label>Estimated Hours</label>
+            <input id="hours3" type="number" value="8">
+
+            <p>Subtasks:</p>
+            <ul>
+                <li>Develop frontend</li>
+                <li>Develop backend</li>
+            </ul>
+        </div>
+
+        <div class="review-task">
+            <h4>04. Testing</h4>
+            <label>Task Description</label>
+            <input id="task4" value="Test the application and fix errors.">
+
+            <label>Estimated Hours</label>
+            <input id="hours4" type="number" value="3">
+
+            <p>Subtasks:</p>
+            <ul>
+                <li>Perform application testing</li>
+                <li>Fix identified errors</li>
+            </ul>
+        </div>
+
+        <button class="primary-btn full-btn" onclick="savePlan()">
+            Save Changes
+        </button>
+
+        <button class="approve-btn full-btn" onclick="approvePlan()">
+            ✓ Approve Plan
+        </button>
+
+    </div>
+</section>
+
+
+<!-- GROUP MEMBERS SCREEN -->
+<section id="groupMembersScreen" class="upload-screen hidden">
+
+    <div class="upload-card group-members-container">
+
+        <button class="back-btn" onclick="backToDashboard()">
+            ← Back to Dashboard
+        </button>
+
+        <span class="tag">GROUP WORKSPACE</span>
+
+        <h2>Group Members</h2>
+        <p>Manage your team members and check their availability.</p>
+
+        <!-- Group Information -->
+        <div class="group-info-card">
+            <h3>Multimedia Project</h3>
+            <p>Group Code: <strong id="memberGroupCode">TS2948</strong></p>
+
+            <button class="primary-btn"
+                onclick="copyGroupCode()">
+                Copy Group Code
+            </button>
+        </div>
+
+        <!-- Group Leader -->
+        <h3 class="members-heading">Group Leader</h3>
+
+        <div class="member-card">
+            <div class="member-avatar">L</div>
+            <div class="member-details">
+                <h4>Group Leader</h4>
+                <p>Leader</p>
+            </div>
+            <span class="member-status">Leader</span>
+        </div>
+
+        <!-- Members List -->
+        <h3 class="members-heading">Team Members</h3>
+
+        <div class="member-card">
+            <div class="member-avatar">A</div>
+            <div class="member-details">
+                <h4>Member 1</h4>
+                <p>Weekly Availability: 5 hours</p>
+            </div>
+            <span class="availability-status">Submitted</span>
+        </div>
+
+        <div class="member-card">
+            <div class="member-avatar">B</div>
+            <div class="member-details">
+                <h4>Member 2</h4>
+                <p>Weekly Availability: 8 hours</p>
+            </div>
+            <span class="availability-status">Submitted</span>
+        </div>
+
+        <div class="member-card">
+            <div class="member-avatar">C</div>
+            <div class="member-details">
+                <h4>Member 3</h4>
+                <p>Weekly Availability: Not submitted</p>
+            </div>
+            <span class="pending-status">Pending</span>
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- Member Availability Screen -->
+<section id="memberAvailabilityScreen" class="upload-screen hidden">
+
+    <div class="upload-card availability-card">
+
+        <button class="back-btn" onclick="backToDashboard()">
+            ← Back
+        </button>
+
+        <span class="tag">MEMBER AVAILABILITY</span>
+
+        <h2>Set Your Weekly Availability</h2>
+
+        <p>
+            Tell your group how many hours you can spend
+            on this assignment each week.
+        </p>
+
+        <div class="availability-info">
+            <h3>Your Availability</h3>
+            <p>Enter your estimated available hours per week.</p>
+
+            <label for="weeklyHours">Available Hours per Week</label>
+            <input
+                type="number"
+                id="weeklyHours"
+                min="1"
+                max="168"
+                placeholder="Example: 10"
+            >
+
+            <label for="availabilityNotes">Additional Information (Optional)</label>
+            <textarea
+                id="availabilityNotes"
+                placeholder="Example: I am available mostly during weekends."
+            ></textarea>
+        </div>
+
+        <button class="primary-btn full-btn"
+                onclick="saveMemberAvailability()">
+            Submit Availability
+        </button>
+
+    </div>
+</section>
+
+<!-- Task Allocation Screen -->
+<section id="allocationScreen" class="upload-screen hidden">
+
+    <div class="upload-card">
+
+        <button class="back-btn" onclick="backToDashboard()">
+            ← Back to Dashboard
+        </button>
+
+        <span class="tag">TASK ALLOCATION</span>
+
+        <h2>Task Allocation</h2>
+
+        <p>
+            Review the suggested task distribution among group members.
+        </p>
+
+        <h3>Member Availability</h3>
+
+        <div class="criteria-card">
+            <p>Member 1 — 5 hours/week</p>
+            <p>Member 2 — 8 hours/week</p>
+            <p>Member 3 — Pending</p>
+        </div>
+
+        <h3>Suggested Task Distribution</h3>
+
+        <div class="assignment-task">
+            <h3>01. Research</h3>
+            <p>Estimated Hours: 3 hours</p>
+            <label>Assigned Member</label>
+            <select id="allocation1">
+                <option>Member 1</option>
+                <option>Member 2</option>
+            </select>
+        </div>
+
+        <div class="assignment-task">
+            <h3>02. UI/UX Design</h3>
+            <p>Estimated Hours: 5 hours</p>
+            <label>Assigned Member</label>
+            <select id="allocation2">
+                <option>Member 1</option>
+                <option>Member 2</option>
+            </select>
+        </div>
+
+        <div class="assignment-task">
+            <h3>03. Development</h3>
+            <p>Estimated Hours: 8 hours</p>
+            <label>Assigned Member</label>
+            <select id="allocation3">
+                <option>Member 1</option>
+                <option>Member 2</option>
+            </select>
+        </div>
+
+        <button class="approve-btn full-btn"
+            onclick="approveAllocation()">
+            Approve Allocation
+        </button>
+
+    </div>
+</section>
+
+<!-- Project Schedule Screen -->
+<section id="scheduleScreen" class="upload-screen hidden">
+
+    <div class="upload-card">
+
+        <button class="back-btn" onclick="backFromSchedule()">
+            ← Back to Dashboard
+        </button>
+
+        <span class="tag">PROJECT SCHEDULE</span>
+
+        <h2>Project Schedule</h2>
+
+        <p>Track task progress and planned completion.</p>
+
+        <div class="criteria-card">
+            <h3>Project Information</h3>
+            <p>Assignment: Group Project</p>
+            <p>Final Deadline: To be confirmed</p>
+            <p>Schedule Type: Baseline Schedule</p>
+        </div>
+
+        <h3>Task Timeline</h3>
+
+        <div class="assignment-task">
+            <h3>01. Research</h3>
+            <p>Assigned Member: Member 1</p>
+            <p>Planned Duration: Day 1 – Day 2</p>
+
+            <label>Task Status</label>
+            <select id="status1">
+                <option>Not Started</option>
+                <option>In Progress</option>
+                <option>Completed</option>
+            </select>
+        </div>
+
+        <div class="assignment-task">
+            <h3>02. UI/UX Design</h3>
+            <p>Assigned Member: Member 1</p>
+            <p>Planned Duration: Day 3 – Day 4</p>
+
+            <label>Task Status</label>
+            <select id="status2">
+                <option>Not Started</option>
+                <option>In Progress</option>
+                <option>Completed</option>
+            </select>
+        </div>
+
+        <div class="assignment-task">
+            <h3>03. Development</h3>
+            <p>Assigned Member: Member 1</p>
+            <p>Planned Duration: Day 5 – Day 8</p>
+
+            <label>Task Status</label>
+            <select id="status3">
+                <option>Not Started</option>
+                <option>In Progress</option>
+                <option>Completed</option>
+            </select>
+        </div>
+
+        <div class="assignment-task">
+            <h3>04. Testing</h3>
+            <p>Assigned Member: Member 1</p>
+            <p>Planned Duration: Day 9 – Day 10</p>
+
+            <label>Task Status</label>
+            <select id="status4">
+                <option>Not Started</option>
+                <option>In Progress</option>
+                <option>Completed</option>
+            </select>
+        </div>
+
+        <button class="primary-btn full-btn"
+            onclick="saveScheduleProgress()">
+            Save Progress
+        </button>
+
+        <button class="primary-btn full-btn" onclick="openReportDelay()">
+    Report Delay
+</button>
+
+    </div>
+</section>
+
+
+<!-- REPORT DELAY SCREEN -->
+<section id="reportDelayScreen" class="upload-screen hidden">
+
+    <div class="upload-card">
+
+        <button class="back-btn" onclick="backToSchedule()">
+            ← Back to Project Schedule
+        </button>
+
+        <span class="section-label">REPORT DELAY</span>
+
+        <h2>Report Task Delay</h2>
+        <p class="section-description">
+            Inform your group leader if your assigned task is delayed.
+        </p>
+
+      
+<div class="form-group">
+    <label for="delayTask">Which task is delayed?</label>
+ <input
+    type="text"
+    id="delayTask"
+    placeholder="Enter your assigned task"
+    required
+>
+</div>
+
+
+        <div class="form-group">
+            <label for="newCompletionDate">
+                New Expected Completion Date
+            </label>
+            <input type="date" id="newCompletionDate">
+        </div>
+
+        <div class="form-group">
+            <label for="delayReason">Reason for Delay</label>
+            <textarea id="delayReason"
+                rows="4"
+                placeholder="Explain why your task is delayed..."></textarea>
+        </div>
+
+        <button class="primary-btn full-btn"
+            onclick="submitDelayReport()">
+            Submit Delay Report
+        </button>
+
+    </div>
+</section>
 
     </main>
 

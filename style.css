@@ -1237,3 +1237,190 @@ footer {
         padding: 18px;
     }
 }
+
+
+/* ===== PLAN REVIEW SCREEN ===== */
+
+#planReviewScreen .review-info {
+    background: #F4F0FF;
+    padding: 15px;
+    border-radius: 12px;
+    margin: 20px 0;
+    color: #51436F;
+    font-size: 14px;
+}
+
+#planReviewScreen .review-task {
+    background: #FAF8FF;
+    border: 1px solid #E8E0FA;
+    border-radius: 14px;
+    padding: 18px;
+    margin: 15px 0;
+}
+
+#planReviewScreen .review-task h4 {
+    color: #6338D7;
+    margin-bottom: 15px;
+}
+
+#planReviewScreen .review-task label {
+    display: block;
+    font-size: 13px;
+    margin: 10px 0 5px;
+    color: #51436F;
+}
+
+#planReviewScreen .review-task input {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #DDD5EE;
+    border-radius: 8px;
+    box-sizing: border-box;
+}
+
+#planReviewScreen .review-task ul {
+    color: #77718B;
+    font-size: 13px;
+    line-height: 1.8;
+}
+
+#planReviewScreen .approve-btn {
+    background: #198754;
+    color: white;
+    width: 100%;
+    padding: 13px;
+    border: none;
+    border-radius: 10px;
+    margin-top: 10px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+
+/* MEMBER AVAILABILITY SCREEN */
+
+.availability-card {
+    max-width: 650px;
+    margin: 25px auto;
+}
+
+.availability-info {
+    background: #f8f5ff;
+    padding: 20px;
+    border-radius: 14px;
+    margin: 20px 0;
+}
+
+.availability-info h3 {
+    color: #35205f;
+    margin-bottom: 8px;
+}
+
+.availability-info p {
+    color: #62577c;
+    font-size: 13px;
+    margin-bottom: 18px;
+}
+
+.availability-info label {
+    display: block;
+    margin: 15px 0 8px;
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.availability-info input,
+.availability-info textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ded6ef;
+    border-radius: 9px;
+    box-sizing: border-box;
+    font-family: inherit;
+}
+
+.availability-info textarea {
+    min-height: 90px;
+    resize: vertical;
+}
+
+.criteria-card {
+    margin-bottom: 25px;
+}
+
+.assignment-task {
+    margin-bottom: 16px;
+}
+
+.assignment-task select {
+    padding: 9px 12px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    background: white;
+    font-size: 14px;
+    margin-left: 5px;
+}
+
+
+/* REPORT DELAY SCREEN */
+
+#reportDelayScreen .upload-card {
+    max-width: 650px;
+    margin: 35px auto;
+}
+
+#reportDelayScreen h2 {
+    color: #6338d7;
+    margin-top: 25px;
+}
+
+#reportDelayScreen .section-description {
+    color: #777;
+    margin-bottom: 25px;
+}
+
+#reportDelayScreen .form-group {
+    margin-bottom: 20px;
+}
+
+#reportDelayScreen label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+#reportDelayScreen select,
+#reportDelayScreen input,
+#reportDelayScreen textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    font-size: 14px;
+    box-sizing: border-box;
+    font-family: inherit;
+}
+
+#reportDelayScreen textarea {
+    resize: vertical;
+}
+
+#reportDelayScreen .back-btn {
+    margin-bottom: 20px;
+}
+
+#delayTask {
+    width: 100%;
+    padding: 14px 12px;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    background: white;
+    font-size: 14px;
+    margin-top: 8px;
+    box-sizing: border-box;
+}
+
+#delayTask:focus {
+    outline: none;
+    border-color: #6338D7;
+}
