@@ -106,22 +106,29 @@
 
             <!-- Weekly Availability -->
             <div id="availabilityForm" class="form-card screen hidden">
-                <button class="back-btn" onclick="backToJoinSuccess()">
-    ← Back
-</button>
+                <button class="back-btn availability-back" onclick="backToJoinSuccess()">← Back</button>
 
-                <div class="availability-heading">
-                    <span class="tag">MEMBER SETUP</span>
-                    <h2>Weekly Availability</h2>
-                    <p>
-                        Tell your group when you are available
-                        to work on assignments.
-                    </p>
-                </div>
+                <aside class="availability-guide">
+                    <span class="availability-guide-icon" aria-hidden="true">◷</span>
+                    <span class="availability-guide-kicker">MEMBER SETUP</span>
+                    <h2>Make time for great teamwork.</h2>
+                    <p>Share a realistic weekly commitment so your group can plan work that fits everyone.</p>
+                    <div class="availability-steps">
+                        <div><span>1</span><p><strong>Choose your days</strong><small>Select every day you can work.</small></p></div>
+                        <div><span>2</span><p><strong>Set your hours</strong><small>Enter your total weekly capacity.</small></p></div>
+                        <div><span>3</span><p><strong>Submit your plan</strong><small>You can update your availability later.</small></p></div>
+                    </div>
+                </aside>
 
-                <label>Select Your Available Days</label>
+                <div class="availability-form-content">
+                    <div class="availability-heading">
+                        <h2>Weekly Availability</h2>
+                        <p>When are you available to work on assignments?</p>
+                    </div>
 
-                <div class="days-grid">
+                    <label class="availability-days-label">Select your available days</label>
+
+                    <div class="days-grid">
 
                     <label class="day-option">
                         <input type="checkbox" name="availableDay" value="Monday">
@@ -158,20 +165,19 @@
                         Sunday
                     </label>
 
+                    </div>
+
+                    <label for="availableHours">Available hours per week</label>
+                    <div class="availability-hours-field">
+                        <input type="number" id="availableHours" placeholder="e.g. 10" min="1" max="168" aria-describedby="availabilityHoursHelp">
+                        <span>hours / week</span>
+                    </div>
+                    <small id="availabilityHoursHelp" class="availability-hours-help">Enter a number from 1 to 168.</small>
+
+                    <button class="primary-btn full-btn availability-submit" onclick="submitAvailability()">
+                        Submit Availability <span aria-hidden="true">→</span>
+                    </button>
                 </div>
-
-                <label for="availableHours">
-                    Available Hours Per Week
-                </label>
-
-                <input type="number" id="availableHours"
-                    placeholder="Example: 10 hours"
-                    min="1" max="168">
-
-                <button class="primary-btn full-btn"
-                    onclick="submitAvailability()">
-                    Submit Availability
-                </button>
 
             </div>
 
@@ -682,40 +688,11 @@
             <div class="allocation-section-heading">
                 <div>
                     <h3 id="allocationAvailabilityTitle">Member Availability</h3>
-                    <p>Weekly capacity by group member</p>
+                    <p id="allocationDeadlineNote">Estimated capacity through the assignment deadline</p>
                 </div>
-                <span id="allocationAvailabilitySummary" class="allocation-summary-badge">1 member pending</span>
+                <span id="allocationAvailabilitySummary" class="allocation-summary-badge">Loading members…</span>
             </div>
-
-            <div class="member-availability-grid">
-                <article class="member-availability-card">
-                    <span class="member-initial">M1</span>
-                    <div class="member-availability-details">
-                        <h4>Member 1</h4>
-                        <p>5 hours <span>/ week</span></p>
-                    </div>
-                    <span class="availability-badge submitted-badge">Submitted</span>
-                </article>
-
-                <article class="member-availability-card">
-                    <span class="member-initial">M2</span>
-                    <div class="member-availability-details">
-                        <h4>Member 2</h4>
-                        <p>8 hours <span>/ week</span></p>
-                    </div>
-                    <span class="availability-badge submitted-badge">Submitted</span>
-                </article>
-
-                <article id="member3AvailabilityCard" class="member-availability-card pending-member-card">
-                    <span class="member-initial">M3</span>
-                    <div class="member-availability-details">
-                        <h4>Member 3</h4>
-                        <p id="member3AvailabilityHours">Not submitted</p>
-                    </div>
-                    <span id="member3AvailabilityStatus" class="availability-badge pending-badge">Pending</span>
-                    <button id="openMemberAvailabilityButton" class="member-availability-link" type="button" onclick="openMemberAvailability()">Submit hours</button>
-                </article>
-            </div>
+            <div id="memberAvailabilityGrid" class="member-availability-grid" aria-live="polite"></div>
         </section>
 
         <section class="allocation-tasks" aria-labelledby="suggestedAllocationTitle">
@@ -726,50 +703,20 @@
                 </div>
             </div>
 
-            <div class="allocation-task-grid">
-                <article class="allocation-task-card">
-                    <div class="allocation-task-title">
-                        <span class="allocation-task-number">01</span>
-                        <h4>Research</h4>
-                        <span class="allocation-hours">3 hours</span>
-                    </div>
-                    <label for="allocation1">Assigned member</label>
-                    <select id="allocation1">
-                        <option>Member 1</option>
-                        <option>Member 2</option>
-                    </select>
-                </article>
+            <div id="allocationTaskGrid" class="allocation-task-grid" aria-live="polite"></div>
+        </section>
 
-                <article class="allocation-task-card">
-                    <div class="allocation-task-title">
-                        <span class="allocation-task-number">02</span>
-                        <h4>UI/UX Design</h4>
-                        <span class="allocation-hours">5 hours</span>
-                    </div>
-                    <label for="allocation2">Assigned member</label>
-                    <select id="allocation2">
-                        <option>Member 1</option>
-                        <option>Member 2</option>
-                    </select>
-                </article>
+        <p id="allocationCapacityWarning" class="allocation-capacity-warning" role="alert" hidden></p>
 
-                <article class="allocation-task-card">
-                    <div class="allocation-task-title">
-                        <span class="allocation-task-number">03</span>
-                        <h4>Development</h4>
-                        <span class="allocation-hours">8 hours</span>
-                    </div>
-                    <label for="allocation3">Assigned member</label>
-                    <select id="allocation3">
-                        <option>Member 1</option>
-                        <option>Member 2</option>
-                    </select>
-                </article>
+        <section class="allocation-workload" aria-labelledby="allocationWorkloadTitle">
+            <div class="allocation-section-heading">
+                <div><h3 id="allocationWorkloadTitle">Workload After Allocation</h3><p>Remaining capacity includes current workload and these assignments.</p></div>
             </div>
+            <div id="allocationWorkloadGrid" class="allocation-workload-grid" aria-live="polite"></div>
         </section>
 
         <div class="allocation-approval-row">
-            <p id="allocationApprovalMessage" class="allocation-approval-message" role="status">Submit Member 3's availability before approving this allocation.</p>
+            <p id="allocationApprovalMessage" class="allocation-approval-message" role="status">Review the suggested assignments before approving.</p>
             <button id="approveAllocationButton" class="approve-btn" type="button" onclick="approveAllocation()" disabled>
                 Approve Allocation <span aria-hidden="true">→</span>
             </button>
@@ -805,7 +752,7 @@
             <div class="schedule-task-grid">
         <div class="assignment-task schedule-task">
             <h3>01. Research</h3>
-            <p>Assigned Member: Member 1</p>
+            <p>Assigned Member: <span id="scheduleAssignee1">Awaiting approved allocation</span></p>
             <p>Planned Duration: Day 1 – Day 2</p>
 
             <label>Task Status</label>
@@ -818,7 +765,7 @@
 
         <div class="assignment-task schedule-task">
             <h3>02. UI/UX Design</h3>
-            <p>Assigned Member: Member 1</p>
+            <p>Assigned Member: <span id="scheduleAssignee2">Awaiting approved allocation</span></p>
             <p>Planned Duration: Day 3 – Day 4</p>
 
             <label>Task Status</label>
@@ -831,7 +778,7 @@
 
         <div class="assignment-task schedule-task">
             <h3>03. Development</h3>
-            <p>Assigned Member: Member 1</p>
+            <p>Assigned Member: <span id="scheduleAssignee3">Awaiting approved allocation</span></p>
             <p>Planned Duration: <span id="developmentDuration">Day 5 – Day 8</span></p>
 
             <label>Task Status</label>
@@ -844,7 +791,7 @@
 
         <div class="assignment-task schedule-task">
             <h3>04. Testing</h3>
-            <p>Assigned Member: Member 1</p>
+            <p>Assigned Member: <span id="scheduleAssignee4">Awaiting approved allocation</span></p>
             <p>Planned Duration: <span id="testingDuration">Day 9 – Day 10</span></p>
 
             <label>Task Status</label>

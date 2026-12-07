@@ -892,6 +892,658 @@ footer {
     }
 }
 
+/* Data-driven allocation review refinements */
+#allocationScreen.screen:not(.hidden) {
+    align-items: stretch;
+    padding: 8px 18px;
+}
+
+#allocationScreen .allocation-card {
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto auto auto;
+    gap: 7px;
+    max-width: 1240px;
+    padding: 12px 18px;
+}
+
+#allocationScreen .allocation-availability {
+    grid-template-rows: auto auto;
+    gap: 6px;
+}
+
+#allocationScreen .member-availability-grid {
+    grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+    max-height: 94px;
+    overflow-y: auto;
+    align-content: start;
+}
+
+#allocationScreen .member-availability-card {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding: 7px 9px;
+}
+
+#allocationScreen .member-availability-details p {
+    line-height: 1.35;
+}
+
+#allocationScreen .availability-badge {
+    max-width: 126px;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.2;
+}
+
+#allocationScreen .allocation-tasks {
+    grid-template-rows: auto minmax(0, 1fr);
+}
+
+#allocationScreen .allocation-task-grid {
+    grid-template-rows: none;
+    grid-auto-rows: minmax(170px, auto);
+    align-content: start;
+    overflow-y: auto;
+    padding: 1px 3px 1px 1px;
+}
+
+#allocationScreen .allocation-task-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 5px;
+    padding: 9px 11px;
+}
+
+#allocationScreen .allocation-task-description {
+    margin: 0;
+    color: #6F687C;
+    font-size: 10px;
+    line-height: 1.35;
+}
+
+#allocationScreen .allocation-task-card ul {
+    margin: 0;
+    padding-left: 17px;
+    color: #6F687C;
+    font-size: 10px;
+    line-height: 1.3;
+}
+
+#allocationScreen .allocation-dependency {
+    margin: 0;
+    color: #706982;
+    font-size: 10px;
+}
+
+#allocationScreen .allocation-assignment-control {
+    display: grid;
+    grid-template-columns: auto minmax(120px, 1fr);
+    align-items: center;
+    gap: 8px;
+    margin-top: auto;
+}
+
+#allocationScreen .allocation-assignment-control label {
+    font-size: 10px;
+}
+
+#allocationScreen .allocation-assignment-control select {
+    grid-column: auto;
+    width: 100%;
+    min-width: 0;
+    min-height: 30px;
+    padding: 4px 8px;
+}
+
+#allocationScreen .allocation-explanation {
+    margin: 0;
+    color: #665789;
+    font-size: 10px;
+    line-height: 1.35;
+}
+
+#allocationScreen .allocation-capacity-warning {
+    margin: 0;
+    padding: 7px 10px;
+    border-radius: 8px;
+    font-size: 11px;
+    line-height: 1.35;
+}
+
+#allocationScreen .allocation-capacity-warning[hidden] {
+    display: none;
+}
+
+#allocationScreen .allocation-capacity-warning.warning-error {
+    color: #8A2F3B;
+    background: #FFF0F1;
+    border: 1px solid #F3C9CE;
+}
+
+#allocationScreen .allocation-capacity-warning.warning-info {
+    color: #775319;
+    background: #FFF8E8;
+    border: 1px solid #F1E0B5;
+}
+
+#allocationScreen .allocation-warning-action {
+    margin-left: 8px;
+    padding: 4px 8px;
+    border: 1px solid currentColor;
+    border-radius: 6px;
+    color: inherit;
+    background: rgba(255, 255, 255, 0.75);
+    font-size: 10px;
+}
+
+#allocationScreen .allocation-workload {
+    display: grid;
+    gap: 5px;
+}
+
+#allocationScreen .allocation-workload .allocation-section-heading h3 {
+    margin: 0;
+    font-size: 13px;
+}
+
+#allocationScreen .allocation-workload .allocation-section-heading p {
+    font-size: 10px;
+}
+
+#allocationScreen .allocation-workload-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 7px;
+    max-height: 76px;
+    overflow-y: auto;
+}
+
+#allocationScreen .allocation-workload-card {
+    min-width: 0;
+    padding: 7px 9px;
+    border: 1px solid #E8E1F4;
+    border-radius: 9px;
+    background: #FBFAFF;
+}
+
+#allocationScreen .allocation-workload-heading,
+#allocationScreen .allocation-workload-metrics,
+#allocationScreen .allocation-workload-metrics > span {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+#allocationScreen .allocation-workload-heading > strong {
+    min-width: 0;
+    color: #302A40;
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#allocationScreen .workload-status {
+    padding: 3px 6px;
+    border-radius: 20px;
+    font-size: 8px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+#allocationScreen .allocation-workload-metrics {
+    margin-top: 6px;
+}
+
+#allocationScreen .allocation-workload-metrics > span {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    color: #817995;
+    font-size: 8px;
+}
+
+#allocationScreen .allocation-workload-metrics strong {
+    color: #473B62;
+    font-size: 10px;
+}
+
+#allocationScreen .allocation-workload-metrics .capacity-over {
+    color: #B42335;
+}
+
+#allocationScreen .member-status-available {
+    color: #267344;
+    background: #E6F5EB;
+}
+
+#allocationScreen .member-status-limited {
+    color: #895B00;
+    background: #FFF1D6;
+}
+
+#allocationScreen .member-status-insufficient {
+    color: #A12F3B;
+    background: #FCE8EA;
+}
+
+#allocationScreen .member-status-pending {
+    color: #775319;
+    background: #FFF1D6;
+}
+
+#allocationScreen .allocation-approval-row {
+    min-height: 38px;
+}
+
+@media (max-width: 760px) {
+    #allocationScreen.screen:not(.hidden) {
+        align-items: flex-start;
+        padding: 12px;
+    }
+
+    #allocationScreen .allocation-card {
+        display: block;
+        height: auto;
+        max-height: none;
+        overflow: visible;
+    }
+
+    #allocationScreen .allocation-availability,
+    #allocationScreen .allocation-tasks,
+    #allocationScreen .allocation-workload,
+    #allocationScreen .allocation-capacity-warning {
+        margin: 14px 0;
+    }
+
+    #allocationScreen .member-availability-grid,
+    #allocationScreen .allocation-workload-grid {
+        grid-template-columns: 1fr;
+        max-height: none;
+        overflow: visible;
+    }
+
+    #allocationScreen .allocation-task-grid {
+        grid-template-columns: 1fr;
+        grid-auto-rows: auto;
+        overflow: visible;
+    }
+
+    #allocationScreen .allocation-task-card {
+        min-height: 150px;
+    }
+
+    #allocationScreen .allocation-approval-row {
+        align-items: stretch;
+    }
+}
+
+/* Weekly Availability screen */
+#formSection > #availabilityForm {
+    display: grid;
+    grid-template-columns: minmax(250px, 0.85fr) minmax(0, 1.15fr);
+    align-items: stretch;
+    gap: 0 34px;
+    width: min(100%, 1040px);
+    max-width: 1040px;
+    padding: 26px;
+    overflow: visible;
+}
+
+#availabilityForm > .availability-back {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin: 0 0 18px;
+}
+
+#availabilityForm .availability-guide {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 420px;
+    padding: 30px;
+    border: 1px solid #E6DEFA;
+    border-radius: 16px;
+    background: linear-gradient(145deg, #F0EAFF, #F8F6FF);
+}
+
+#availabilityForm .availability-guide-icon {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 22px;
+    border-radius: 14px;
+    color: #6338D7;
+    background: #fff;
+    box-shadow: 0 6px 18px rgba(70, 40, 130, 0.08);
+    font-size: 27px;
+}
+
+#availabilityForm .availability-guide-kicker {
+    color: #7554D2;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.1px;
+}
+
+#availabilityForm .availability-guide h2 {
+    margin: 10px 0;
+    color: #30234E;
+    font-size: clamp(24px, 2.3vw, 31px);
+    line-height: 1.18;
+}
+
+#availabilityForm .availability-guide > p {
+    margin: 0;
+    color: #6F6A80;
+    font-size: 14px;
+    line-height: 1.65;
+}
+
+#availabilityForm .availability-steps {
+    display: grid;
+    gap: 15px;
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid #DED4FA;
+}
+
+#availabilityForm .availability-steps > div {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+}
+
+#availabilityForm .availability-steps > div > span {
+    display: grid;
+    place-items: center;
+    flex: 0 0 28px;
+    height: 28px;
+    border-radius: 50%;
+    color: #6338D7;
+    background: #fff;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+#availabilityForm .availability-steps p {
+    margin: 0;
+    color: #44385F;
+    font-size: 13px;
+}
+
+#availabilityForm .availability-steps strong,
+#availabilityForm .availability-steps small {
+    display: block;
+}
+
+#availabilityForm .availability-steps small {
+    margin-top: 2px;
+    color: #77718B;
+    font-size: 12px;
+}
+
+#availabilityForm .availability-form-content {
+    align-self: center;
+    min-width: 0;
+    padding: 8px 4px;
+}
+
+#availabilityForm .availability-heading h2 {
+    margin: 0 0 7px;
+    color: #6338D7;
+    font-size: 27px;
+}
+
+#availabilityForm .availability-heading p {
+    margin: 0 0 20px;
+    color: #777;
+    font-size: 14px;
+    line-height: 1.55;
+}
+
+#availabilityForm .availability-days-label,
+#availabilityForm .availability-form-content > label[for="availableHours"] {
+    display: block;
+    margin: 0 0 9px;
+    color: #38304A;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+#availabilityForm .days-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0 0 20px;
+}
+
+#availabilityForm .day-option {
+    min-height: 44px;
+    padding: 10px 11px;
+    gap: 8px;
+    border-radius: 9px;
+    color: #44385F;
+    font-size: 13px;
+}
+
+#availabilityForm .day-option input {
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+}
+
+#availabilityForm .availability-hours-field {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-right: 12px;
+    border: 1px solid #DDD5EE;
+    border-radius: 10px;
+    background: #fff;
+}
+
+#availabilityForm .availability-hours-field:focus-within {
+    border-color: #6338D7;
+    box-shadow: 0 0 0 3px rgba(99, 56, 215, 0.1);
+}
+
+#availabilityForm .availability-hours-field input {
+    min-height: 44px;
+    border: 0;
+    outline: 0;
+    box-shadow: none;
+}
+
+#availabilityForm .availability-hours-field > span {
+    flex: 0 0 auto;
+    color: #7A748B;
+    font-size: 12px;
+}
+
+#availabilityForm .availability-hours-help {
+    display: block;
+    margin-top: 6px;
+    color: #827B94;
+    font-size: 12px;
+}
+
+#availabilityForm .availability-submit {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 48px;
+    margin-top: 18px;
+    border-radius: 10px;
+    transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+#availabilityForm .availability-submit:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 18px rgba(99, 56, 215, 0.22);
+}
+
+@media (max-width: 760px) {
+    #formSection > #availabilityForm {
+        grid-template-columns: 1fr;
+        gap: 18px;
+        padding: 18px;
+    }
+
+    #availabilityForm .availability-guide {
+        min-height: 0;
+        padding: 22px;
+    }
+
+    #availabilityForm .availability-steps {
+        gap: 11px;
+        margin-top: 16px;
+        padding-top: 15px;
+    }
+
+    #availabilityForm .days-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 420px) {
+    #availabilityForm .days-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Availability submission confirmation */
+#formSection > #availabilityResult.availability-success-result {
+    width: min(100%, 760px);
+    max-width: 760px;
+    padding: 34px;
+    border: 1px solid #ECE7F8;
+    border-radius: 20px;
+    box-shadow: 0 16px 44px rgba(70, 40, 130, 0.1);
+}
+
+#availabilityResult.availability-success-result .availability-success-heading {
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+    margin-bottom: 24px;
+}
+
+#availabilityResult.availability-success-result .availability-success-check {
+    display: grid;
+    place-items: center;
+    flex: 0 0 52px;
+    height: 52px;
+    border-radius: 16px;
+    color: white;
+    background: #6338D7;
+    box-shadow: 0 8px 18px rgba(99, 56, 215, 0.22);
+    font-size: 25px;
+    font-weight: 700;
+}
+
+#availabilityResult.availability-success-result .availability-success-kicker {
+    color: #7554D2;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+}
+
+#availabilityResult.availability-success-result h3 {
+    margin: 5px 0;
+    color: #30234E;
+    font-size: clamp(22px, 3vw, 29px);
+    line-height: 1.25;
+}
+
+#availabilityResult.availability-success-result .availability-success-heading p {
+    margin: 0;
+    color: #77718B;
+    font-size: 14px;
+    line-height: 1.55;
+}
+
+#availabilityResult.availability-success-result .availability-success-summary {
+    display: grid;
+    grid-template-columns: 1.25fr 0.75fr;
+    gap: 12px;
+}
+
+#availabilityResult.availability-success-result .availability-success-summary > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: 104px;
+    padding: 18px 20px;
+    border: 1px solid #E6DEFA;
+    border-radius: 14px;
+    background: #F8F6FF;
+}
+
+#availabilityResult.availability-success-result .availability-success-summary span {
+    color: #817995;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.9px;
+}
+
+#availabilityResult.availability-success-result .availability-success-summary strong {
+    color: #382B59;
+    font-size: 18px;
+    overflow-wrap: anywhere;
+}
+
+#availabilityResult.availability-success-result .availability-success-summary small {
+    color: #77718B;
+    font-size: 12px;
+    font-weight: 400;
+}
+
+#availabilityResult.availability-success-result .availability-success-note {
+    margin: 15px 0 0;
+    color: #77718B;
+    font-size: 13px;
+}
+
+#availabilityResult.availability-success-result .availability-success-continue {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 50px;
+    margin-top: 20px;
+    border-radius: 11px;
+}
+
+@media (max-width: 600px) {
+    #formSection > #availabilityResult.availability-success-result {
+        padding: 24px 20px;
+    }
+
+    #availabilityResult.availability-success-result .availability-success-heading {
+        gap: 13px;
+        margin-bottom: 18px;
+    }
+
+    #availabilityResult.availability-success-result .availability-success-check {
+        flex-basis: 44px;
+        height: 44px;
+        border-radius: 13px;
+    }
+
+    #availabilityResult.availability-success-result .availability-success-summary {
+        grid-template-columns: 1fr;
+    }
+
+    #availabilityResult.availability-success-result .availability-success-summary > div {
+        min-height: 82px;
+    }
+}
+
 /* ===== TASKSYNC DASHBOARD DESIGN FIX ===== */
 
 #dashboardScreen {
@@ -3513,6 +4165,46 @@ footer {
 
     #dashboardScreen .workspace-card {
         min-height: 118px;
+    }
+}
+
+/* Final allocation layout overrides: keep the full review usable on desktop */
+#allocationScreen .allocation-card {
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto auto auto;
+    gap: 7px;
+    max-width: 1240px;
+    padding: 12px 18px;
+}
+
+#allocationScreen .allocation-workload {
+    display: grid;
+    gap: 5px;
+}
+
+#allocationScreen .allocation-workload-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 7px;
+    max-height: 76px;
+    overflow-y: auto;
+}
+
+#allocationScreen .allocation-capacity-warning[hidden] {
+    display: none;
+}
+
+@media (max-width: 760px) {
+    #allocationScreen .allocation-card {
+        display: block;
+        height: auto;
+        max-height: none;
+        overflow: visible;
+    }
+
+    #allocationScreen .allocation-workload-grid {
+        grid-template-columns: 1fr;
+        max-height: none;
+        overflow: visible;
     }
 }
 
