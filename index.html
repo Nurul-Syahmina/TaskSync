@@ -232,6 +232,7 @@
                     </div>
 
                     <label class="availability-days-label">Select your available days</label>
+                    <small class="availability-hours-help">Optional planning note only. The backend currently saves your weekly hours, not these day selections.</small>
 
                     <div class="days-grid">
 
@@ -278,6 +279,7 @@
                         <span>hours / week</span>
                     </div>
                     <small id="availabilityHoursHelp" class="availability-hours-help">Enter a number from 1 to 168.</small>
+                    <p id="availabilityFormFeedback" class="availability-form-feedback" role="status" aria-live="polite" hidden></p>
 
                     <button class="primary-btn full-btn availability-submit" onclick="submitAvailability()">
                         Submit Availability
@@ -314,13 +316,14 @@
 
         <p class="member-info">
             Member: <strong id="dashboardMemberName">Member</strong>
+            <span id="dashboardMemberRole"></span>
             <span id="profileIcon" class="hidden"></span>
         </p>
     </div>
 
     <div class="dashboard-stats">
         <div class="stat-card">
-            <h2>4</h2>
+            <h2 id="dashboardMemberCount">—</h2>
             <p>Members</p>
         </div>
 
@@ -330,10 +333,11 @@
         </div>
 
         <div class="stat-card">
-            <h2 id="availabilityHours">20h</h2>
+            <h2 id="availabilityHours">—</h2>
             <p>Availability</p>
         </div>
     </div>
+    <p id="dashboardTeamDataStatus" class="team-roster-state" role="status" aria-live="polite" hidden></p>
 
     <h3 class="workspace-heading">Workspace</h3>
 
@@ -369,6 +373,13 @@
             <h3>Upload Assignment</h3>
             <p>Upload your assignment PDF.</p>
             <button onclick="openUploadScreen()">Upload PDF</button>
+        </div>
+
+        <div class="workspace-card">
+            <span class="card-icon">👥</span>
+            <h3>Group Members</h3>
+            <p>View your team and each member's saved weekly capacity.</p>
+            <button type="button" onclick="openGroupMembers()">View Members</button>
         </div>
 
     </div>
@@ -665,8 +676,8 @@
 
         <!-- Group Information -->
         <div class="group-info-card">
-            <h3>Multimedia Project</h3>
-            <p>Group Code: <strong id="memberGroupCode">TS2948</strong></p>
+            <h3 id="memberGroupName">Loading group…</h3>
+            <p>Group Code: <strong id="memberGroupCode">—</strong></p>
 
             <button class="primary-btn"
                 onclick="copyGroupCode()">
@@ -677,44 +688,15 @@
         <!-- Group Leader -->
         <h3 class="members-heading">Group Leader</h3>
 
-        <div class="member-card">
-            <div class="member-avatar">L</div>
-            <div class="member-details">
-                <h4>Group Leader</h4>
-                <p>Leader</p>
-            </div>
-            <span class="member-status">Leader</span>
+        <div id="teamLeaderCard" aria-live="polite">
+            <p class="team-roster-state">Loading team members…</p>
         </div>
 
         <!-- Members List -->
         <h3 class="members-heading">Team Members</h3>
 
-        <div class="member-card">
-            <div class="member-avatar">A</div>
-            <div class="member-details">
-                <h4>Member 1</h4>
-                <p>Weekly Availability: 5 hours</p>
-            </div>
-            <span class="availability-status">Submitted</span>
-        </div>
-
-        <div class="member-card">
-            <div class="member-avatar">B</div>
-            <div class="member-details">
-                <h4>Member 2</h4>
-                <p>Weekly Availability: 8 hours</p>
-            </div>
-            <span class="availability-status">Submitted</span>
-        </div>
-
-        <div class="member-card">
-            <div class="member-avatar">C</div>
-            <div class="member-details">
-                <h4>Member 3</h4>
-                <p>Weekly Availability: Not submitted</p>
-            </div>
-            <span class="pending-status">Pending</span>
-        </div>
+        <div id="teamMembersList" aria-live="polite"></div>
+        <p id="teamMembersState" class="team-roster-state" role="status" aria-live="polite" hidden></p>
 
     </div>
 
@@ -739,7 +721,7 @@
 
         <div class="availability-info">
             <h3>Your Availability</h3>
-            <p>Enter the missing member's estimated available hours per week.</p>
+            <p>Your saved weekly capacity is shown here after it is loaded from the team API.</p>
 
             <label for="weeklyHours">Available Hours per Week</label>
             <input
@@ -750,16 +732,17 @@
                 placeholder="Example: 10"
             >
 
-            <label for="availabilityNotes">Additional Information (Optional)</label>
+            <label for="availabilityNotes">Additional Note (not saved by the backend)</label>
             <textarea
                 id="availabilityNotes"
                 placeholder="Example: I am available mostly during weekends."
             ></textarea>
+            <p id="memberAvailabilityFeedback" class="availability-form-feedback" role="status" aria-live="polite" hidden></p>
         </div>
 
         <button class="primary-btn full-btn"
                 onclick="saveMemberAvailability()">
-            Submit Availability
+            Save Weekly Capacity
         </button>
 
     </div>

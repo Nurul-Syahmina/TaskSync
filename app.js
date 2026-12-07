@@ -127,6 +127,7 @@ async function createGroup() {
             </div>
             <p class="group-copy-feedback" id="groupCopyFeedback" role="status" aria-live="polite"></p>
             <p class="group-created-note">Members can use this code to join your group.</p>
+            <button class="primary-btn full-btn" type="button" onclick="openAvailability()">Set Weekly Availability</button>
         </article>
     `;
     navigateTo("result");
@@ -237,48 +238,64 @@ async function joinGroup() {
     }
 }
 
-function openAvailability() {
+async function openAvailability() {
     navigateTo("availabilityForm");
+    const hoursInput = document.getElementById("availableHours");
+    if (hoursInput) hoursInput.value = "";
+    setAvailabilityFeedback("Loading your saved weekly capacity…");
+    try {
+        const members = await fetchTeamMembers(TaskSyncAuth?.team?.id);
+        const currentMember = members.find(member => String(member.id) === String(TaskSyncAuth?.user?.id));
+        if (hoursInput && currentMember?.availability_set_at && currentMember.weekly_capacity_hours != null) {
+            hoursInput.value = String(currentMember.weekly_capacity_hours);
+        }
+        setAvailabilityFeedback(
+            currentMember?.availability_set_at
+                ? `Saved on the server: ${memberAvailabilityLabel(currentMember)}.`
+                : "No weekly capacity has been saved for your account yet.",
+            false
+        );
+    } catch (error) {
+        setAvailabilityFeedback(error.message || "Could not load your saved availability.", true);
+    }
 }
 
 
-function submitAvailability() {
-    const selectedDays = Array.from(
-        document.querySelectorAll('input[name="availableDay"]:checked')
-    ).map(day => day.value);
-
+async function submitAvailability() {
     const hours = Number(
         document.getElementById("availableHours").value
     );
-
-    if (selectedDays.length === 0) {
-        alert("Please select at least one available day.");
-        return;
-    }
-
     if (!Number.isInteger(hours) || hours < 1 || hours > 168) {
-        alert("Please enter valid available hours (1–168).");
+        setAvailabilityFeedback("Please enter a whole number of hours from 1 to 168.", true);
         return;
     }
 
-    const availability = {
-        member: localStorage.getItem("taskSyncMember"),
-        days: selectedDays,
-        hoursPerWeek: hours,
-        groupCode: readTaskSyncJSON("taskSyncGroup", {})?.code || ""
-    };
+    const teamId = TaskSyncAuth?.team?.id;
+    const user = TaskSyncAuth?.user;
+    if (!TaskSyncAuth?.isAuthenticated || teamId == null || !user) {
+        setAvailabilityFeedback("Your team session is missing. Please return to the welcome screen and join your group again.", true);
+        return;
+    }
 
-    localStorage.setItem(
-        "taskSyncAvailability",
-        JSON.stringify(availability)
-    );
-    upsertTaskSyncMember(availability.member, {
-        role: availability.member === readTaskSyncJSON("taskSyncGroup", {})?.leader ? "Leader" : "Member",
-        groupCode: availability.groupCode,
-        days: selectedDays,
-        hoursPerWeek: hours,
-        availabilitySubmittedAt: new Date().toISOString()
-    });
+    const submitButton = document.querySelector("#availabilityForm .availability-submit");
+    if (submitButton) submitButton.disabled = true;
+    setAvailabilityFeedback("Saving your weekly capacity…");
+
+    let savedAvailability;
+    try {
+        savedAvailability = await TaskSyncAPI.put(
+            `/teams/${encodeURIComponent(teamId)}/availability`,
+            { weeklyCapacityHours: hours }
+        );
+    } catch (error) {
+        setAvailabilityFeedback(error.message || "Could not save your availability. Please try again.", true);
+        if (submitButton) submitButton.disabled = false;
+        return;
+    }
+
+    if (submitButton) submitButton.disabled = false;
+    const savedHours = Number(savedAvailability?.weeklyCapacityHours);
+    const confirmedHours = Number.isFinite(savedHours) ? savedHours : hours;
 
     const result = document.getElementById("availabilityResult");
     result.classList.add("availability-success-result");
@@ -289,21 +306,194 @@ function submitAvailability() {
             <span class="availability-success-check" aria-hidden="true">✓</span>
             <div>
                 <span class="availability-success-kicker">AVAILABILITY SAVED</span>
-                <h3>You're all set, ${availability.member}.</h3>
-                <p>Your weekly availability is ready for your group leader to use in planning.</p>
+                <h3>You're all set, ${escapeGroupText(user.name)}.</h3>
+                <p>${escapeGroupText(savedAvailability?.message || "Your weekly capacity is saved to your team profile.")}</p>
             </div>
         </div>
         <div class="availability-success-summary">
-            <div><span>AVAILABLE DAYS</span><strong>${selectedDays.join(", ")}</strong></div>
-            <div><span>WEEKLY CAPACITY</span><strong>${hours} <small>hours / week</small></strong></div>
+            <div><span>SAVED WEEKLY CAPACITY</span><strong>${confirmedHours} <small>hours / week</small></strong></div>
+            <div><span>TEAM DATA</span><strong>Saved on the server</strong></div>
         </div>
-        <p class="availability-success-note">You can update these details later if your schedule changes.</p>
+        <p class="availability-success-note">The backend stores your weekly hours. The day selections and optional notes on the form are not saved.</p>
         <button class="primary-btn full-btn availability-success-continue" onclick="goToDashboard()">
             Go to Dashboard
         </button>
     `;
 
     navigateTo("availabilityResult");
+}
+
+function setAvailabilityFeedback(message, isError = false, feedbackId = "availabilityFormFeedback") {
+    const feedback = document.getElementById(feedbackId);
+    if (!feedback) return;
+    feedback.textContent = message;
+    feedback.classList.toggle("is-error", isError);
+    feedback.hidden = !message;
+    feedback.setAttribute("role", isError ? "alert" : "status");
+}
+
+async function fetchTeamMembers(teamId) {
+    if (teamId == null || !TaskSyncAuth?.isAuthenticated) {
+        throw new Error("A signed-in team session is required to load members.");
+    }
+    const response = await TaskSyncAPI.get(`/teams/${encodeURIComponent(teamId)}/members`);
+    if (!Array.isArray(response?.members)) {
+        throw new Error("The server returned an invalid team member list.");
+    }
+    return response.members;
+}
+
+function memberAvailabilityLabel(member) {
+    const hours = member.weekly_capacity_hours;
+    if (member.availability_set_at && hours !== null && hours !== undefined && Number.isFinite(Number(hours))) {
+        return `Weekly availability: ${formatCapacity(Number(hours))} hours/week`;
+    }
+    return "Weekly availability not submitted";
+}
+
+function renderTeamMemberCard(member) {
+    const isCurrentUser = String(member.id) === String(TaskSyncAuth?.user?.id);
+    const isLeader = String(member.role).toLowerCase() === "leader";
+    const hasAvailability = Boolean(member.availability_set_at)
+        && member.weekly_capacity_hours !== null
+        && member.weekly_capacity_hours !== undefined;
+    const displayName = String(member.name || "Unnamed member");
+    const statusClass = hasAvailability ? "availability-status" : "pending-status";
+    const statusText = hasAvailability ? "Submitted" : "Pending";
+    const roleText = isLeader ? "Team leader" : "Team member";
+    return `<article class="member-card" data-user-id="${escapeGroupText(member.id)}">
+        <div class="member-avatar" aria-hidden="true">${escapeGroupText(displayName.charAt(0).toUpperCase())}</div>
+        <div class="member-details">
+            <h4>${escapeGroupText(displayName)}${isCurrentUser ? " (You)" : ""}</h4>
+            <p>${roleText} · ${escapeGroupText(memberAvailabilityLabel(member))}</p>
+        </div>
+        <span class="${statusClass}">${statusText}</span>
+    </article>`;
+}
+
+function renderTeamMembers(members) {
+    const leaderCard = document.getElementById("teamLeaderCard");
+    const membersList = document.getElementById("teamMembersList");
+    const state = document.getElementById("teamMembersState");
+    if (!leaderCard || !membersList || !state) return;
+
+    if (!members.length) {
+        leaderCard.replaceChildren();
+        membersList.replaceChildren();
+        state.textContent = "No team members were returned for this group.";
+        state.hidden = false;
+        return;
+    }
+
+    const leader = members.find(member => String(member.role).toLowerCase() === "leader");
+    const teammates = members.filter(member => member !== leader);
+    leaderCard.innerHTML = leader ? renderTeamMemberCard(leader) : "<p class=\"team-roster-state\">No leader was returned.</p>";
+    membersList.innerHTML = teammates.length
+        ? teammates.map(renderTeamMemberCard).join("")
+        : "<p class=\"team-roster-state\">No other members have joined yet.</p>";
+    state.hidden = true;
+}
+
+async function openGroupMembers() {
+    navigateTo("groupMembersScreen");
+    const team = TaskSyncAuth?.team;
+    const teamId = team?.id;
+    const leaderCard = document.getElementById("teamLeaderCard");
+    const membersList = document.getElementById("teamMembersList");
+    const state = document.getElementById("teamMembersState");
+    document.getElementById("memberGroupName").textContent = team?.name || "Your group";
+    document.getElementById("memberGroupCode").textContent = team?.inviteCode || "Loading…";
+    if (leaderCard) leaderCard.innerHTML = "<p class=\"team-roster-state\">Loading team members…</p>";
+    if (membersList) membersList.replaceChildren();
+    if (state) {
+        state.hidden = true;
+        state.classList.remove("is-error");
+    }
+
+    try {
+        const [membersResult, teamsResult] = await Promise.allSettled([
+            fetchTeamMembers(teamId),
+            TaskSyncAPI.get("/teams")
+        ]);
+        if (membersResult.status === "rejected") throw membersResult.reason;
+        const members = membersResult.value;
+        const teamResponse = teamsResult.status === "fulfilled" ? teamsResult.value : null;
+        const teamRecord = (Array.isArray(teamResponse?.teams) ? teamResponse.teams : [])
+            .find(item => String(item.id) === String(teamId));
+        document.getElementById("memberGroupName").textContent = teamRecord?.name || team?.name || "Your group";
+        document.getElementById("memberGroupCode").textContent = teamRecord?.invite_code || team?.inviteCode || "Unavailable";
+        renderTeamMembers(members);
+        if (teamsResult.status === "rejected" && state) {
+            state.textContent = "Member details loaded, but the invitation code could not be refreshed.";
+            state.hidden = false;
+        }
+    } catch (error) {
+        if (leaderCard) leaderCard.replaceChildren();
+        if (membersList) membersList.replaceChildren();
+        if (state) {
+            state.textContent = error.message || "Could not load team members. Please try again.";
+            state.hidden = false;
+            state.classList.add("is-error");
+        }
+    }
+}
+
+async function copyGroupCode() {
+    const code = document.getElementById("memberGroupCode")?.textContent?.trim();
+    if (!code || code === "—" || code === "Loading…" || code === "Unavailable") return;
+    try {
+        await navigator.clipboard.writeText(code);
+        alert("Group invitation code copied.");
+    } catch (error) {
+        alert(`Copy is unavailable. Select and copy this invitation code: ${code}`);
+    }
+}
+
+async function loadDashboardTeamData(teamId, userId, sessionTeam) {
+    const memberCount = document.getElementById("dashboardMemberCount");
+    const availability = document.getElementById("availabilityHours");
+    const groupCode = document.getElementById("groupCodeDisplay");
+    const status = document.getElementById("dashboardTeamDataStatus");
+    if (memberCount) memberCount.textContent = "…";
+    if (availability) availability.textContent = "…";
+    if (status) {
+        status.textContent = "Loading saved team availability…";
+        status.hidden = false;
+        status.classList.remove("is-error");
+    }
+
+    try {
+        const [membersResult, teamsResult] = await Promise.allSettled([
+            fetchTeamMembers(teamId),
+            TaskSyncAPI.get("/teams")
+        ]);
+        if (membersResult.status === "rejected") throw membersResult.reason;
+        const members = membersResult.value;
+        const teamResponse = teamsResult.status === "fulfilled" ? teamsResult.value : null;
+        const currentMember = members.find(member => String(member.id) === String(userId));
+        const teamRecord = (Array.isArray(teamResponse?.teams) ? teamResponse.teams : [])
+            .find(item => String(item.id) === String(teamId));
+        if (memberCount) memberCount.textContent = String(members.length);
+        if (availability) {
+            const hours = currentMember?.weekly_capacity_hours;
+            availability.textContent = currentMember?.availability_set_at && hours != null && Number.isFinite(Number(hours))
+                ? `${formatCapacity(Number(hours))}h/week`
+                : "Not set";
+        }
+        if (groupCode) groupCode.textContent = `Group Code: ${teamRecord?.invite_code || sessionTeam?.inviteCode || "—"}`;
+        if (status) {
+            status.hidden = teamsResult.status === "fulfilled" ? true : false;
+            if (teamsResult.status === "rejected") status.textContent = "Saved member data loaded, but the group invitation code could not be refreshed.";
+        }
+    } catch (error) {
+        if (memberCount) memberCount.textContent = "—";
+        if (availability) availability.textContent = "Unavailable";
+        if (status) {
+            status.textContent = error.message || "Team information could not be loaded.";
+            status.hidden = false;
+            status.classList.add("is-error");
+        }
+    }
 }
 
 
@@ -313,53 +503,17 @@ function goToDashboard() {
     const authenticatedUser = auth?.user;
     const authenticatedTeam = auth?.team;
     if (auth?.isAuthenticated && authenticatedUser && authenticatedTeam) {
-        const savedGroup = readTaskSyncJSON("taskSyncGroup", null);
-        const savedAvailability = readTaskSyncJSON("taskSyncAvailability", null);
         navigateTo("dashboardScreen");
         document.getElementById("dashboardGroupName").textContent = authenticatedTeam.name;
         document.getElementById("dashboardMemberName").textContent = authenticatedUser.name;
         document.getElementById("profileIcon").textContent = authenticatedUser.name.charAt(0).toUpperCase();
-        document.getElementById("groupCodeDisplay").textContent = `Group Code: ${authenticatedTeam.inviteCode || savedGroup?.code || "—"}`;
-        const hasMatchingAvailability = savedAvailability
-            && savedAvailability.member === authenticatedUser.name
-            && (!savedAvailability.groupCode || savedAvailability.groupCode === (authenticatedTeam.inviteCode || savedGroup?.code));
-        document.getElementById("availabilityDisplay").textContent = hasMatchingAvailability
-            ? `${savedAvailability.days.join(", ")} | ${savedAvailability.hoursPerWeek} hours/week`
-            : "Availability not set";
+        document.getElementById("dashboardMemberRole").textContent = authenticatedTeam.role === "leader" ? " · Team leader" : " · Team member";
+        void loadDashboardTeamData(authenticatedTeam.id, authenticatedUser.id, authenticatedTeam);
         return;
     }
 
-    const group = JSON.parse(
-        localStorage.getItem("taskSyncGroup")
-    );
-
-    const availability = JSON.parse(
-        localStorage.getItem("taskSyncAvailability")
-    );
-
-    const memberName = localStorage.getItem("taskSyncMember");
-
-    if (!group || !availability || !memberName) {
-        alert("Please complete your group and availability information first.");
-        return;
-    }
-
-    navigateTo("dashboardScreen");
-
-    // Display group information
-    document.getElementById("dashboardGroupName").textContent = group.name;
-
-    document.getElementById("dashboardMemberName").textContent = memberName;
-
-    document.getElementById("profileIcon").textContent =
-        memberName.charAt(0).toUpperCase();
-
-    document.getElementById("groupCodeDisplay").textContent =
-        "Group Code: " + group.code;
-
-    document.getElementById("availabilityDisplay").textContent =
-        availability.days.join(", ") +
-        " | " + availability.hoursPerWeek + " hours/week";
+    navigateTo("welcomeScreen");
+    alert("Please create or join a group before opening the dashboard.");
 }
 
 async function initializeTaskSyncSession() {
@@ -559,29 +713,37 @@ function approvePlan() {
     openAllocation();
 }
 
-function saveMemberAvailability() {
+async function saveMemberAvailability() {
     const hours = Number(document.getElementById("weeklyHours").value);
-    const notes = document.getElementById("availabilityNotes").value;
-
-    if (!hours || hours < 1 || hours > 168) {
-        alert("Please enter a valid number of hours (1–168).");
+    if (!Number.isInteger(hours) || hours < 1 || hours > 168) {
+        setAvailabilityFeedback("Please enter a whole number of hours from 1 to 168.", true, "memberAvailabilityFeedback");
         return;
     }
 
-    // Keep the current prototype keys in sync with the multi-member roster.
-    localStorage.setItem("weeklyAvailability", hours);
-    localStorage.setItem("availabilityNotes", notes);
-    localStorage.setItem("taskSyncMember3Availability", hours);
-    upsertTaskSyncMember("Member 3", {
-        role: "Member",
-        hoursPerWeek: hours,
-        days: [],
-        availabilityNotes: notes,
-        availabilitySubmittedAt: new Date().toISOString()
-    });
-
-    alert("Your weekly availability has been submitted!");
-    openAllocation();
+    const teamId = TaskSyncAuth?.team?.id;
+    if (!TaskSyncAuth?.isAuthenticated || teamId == null) {
+        setAvailabilityFeedback("Your team session is missing. Please rejoin your group.", true, "memberAvailabilityFeedback");
+        return;
+    }
+    const button = document.querySelector("#memberAvailabilityScreen button.primary-btn");
+    if (button) button.disabled = true;
+    setAvailabilityFeedback("Saving your weekly capacity…", false, "memberAvailabilityFeedback");
+    try {
+        const result = await TaskSyncAPI.put(
+            `/teams/${encodeURIComponent(teamId)}/availability`,
+            { weeklyCapacityHours: hours }
+        );
+        setAvailabilityFeedback(
+            `${result?.message || "Availability saved"}: ${Number(result?.weeklyCapacityHours ?? hours)} hours/week. The optional note is not saved.`,
+            false,
+            "memberAvailabilityFeedback"
+        );
+        void loadDashboardTeamData(teamId, TaskSyncAuth.user?.id, TaskSyncAuth.team);
+    } catch (error) {
+        setAvailabilityFeedback(error.message || "Could not save availability. Please try again.", true, "memberAvailabilityFeedback");
+    } finally {
+        if (button) button.disabled = false;
+    }
 }
 
 let currentAllocationReview = null;
@@ -860,8 +1022,27 @@ function openAllocation() {
     renderAllocationReview();
 }
 
-function openMemberAvailability() {
+async function openMemberAvailability() {
     navigateTo("memberAvailabilityScreen");
+    const hoursInput = document.getElementById("weeklyHours");
+    if (hoursInput) hoursInput.value = "";
+    setAvailabilityFeedback("Loading your saved weekly capacity…", false, "memberAvailabilityFeedback");
+    try {
+        const members = await fetchTeamMembers(TaskSyncAuth?.team?.id);
+        const currentMember = members.find(member => String(member.id) === String(TaskSyncAuth?.user?.id));
+        if (hoursInput && currentMember?.availability_set_at && currentMember.weekly_capacity_hours != null) {
+            hoursInput.value = String(currentMember.weekly_capacity_hours);
+        }
+        setAvailabilityFeedback(
+            currentMember?.availability_set_at
+                ? `Saved on the server: ${memberAvailabilityLabel(currentMember)}.`
+                : "No weekly capacity has been saved for your account yet.",
+            false,
+            "memberAvailabilityFeedback"
+        );
+    } catch (error) {
+        setAvailabilityFeedback(error.message || "Could not load your saved availability.", true, "memberAvailabilityFeedback");
+    }
 }
 
 function backToAllocation() {
@@ -953,7 +1134,7 @@ function renderAllocationReview() {
             <span class="member-initial">${escapeAllocationText(member.name.split(/\s+/).map(part => part[0]).join("").slice(0, 2).toUpperCase())}</span>
             <div class="member-availability-details"><h4>${escapeAllocationText(member.name)}</h4><p>${availability} <span>· ${escapeAllocationText(capacityText)}</span></p></div>
             <span class="availability-badge ${statusClass}">${escapeAllocationText(member.status)}</span>
-            ${member.pending && member.name.toLowerCase() === "member 3" ? `<button class="member-availability-link" type="button" onclick="openMemberAvailability()">Submit hours</button>` : ""}
+            ${member.pending && String(member.id) === String(TaskSyncAuth?.user?.id) ? `<button class="member-availability-link" type="button" onclick="openMemberAvailability()">Set my availability</button>` : ""}
         </article>`;
     }).join("");
     if (!metrics.length) {

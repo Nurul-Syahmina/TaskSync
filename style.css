@@ -1450,6 +1450,21 @@ footer {
     box-shadow: 0 8px 18px rgba(99, 56, 215, 0.22);
 }
 
+.availability-form-feedback,
+.team-roster-state {
+    margin: 10px 0;
+    color: var(--body-text);
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.availability-form-feedback.is-error,
+.team-roster-state.is-error,
+#dashboardTeamDataStatus.is-error {
+    color: var(--error);
+}
+
 @media (max-width: 760px) {
     #formSection > #availabilityForm {
         grid-template-columns: 1fr;
@@ -1673,6 +1688,14 @@ footer {
     grid-template-columns: repeat(3, 1fr);
     gap: 10px;
     margin-bottom: 18px;
+}
+
+#dashboardTeamDataStatus {
+    margin: 0;
+    color: var(--body-text);
+    font-size: 12px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
 }
 
 #dashboardScreen .stat-card {
@@ -4220,6 +4243,60 @@ footer {
 #dashboardScreen .workspace-card button:hover {
     border-color: #C8B8F0;
     background: #E5DBFF;
+}
+
+#groupMembersScreen .member-card {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    margin: 10px 0;
+    padding: 13px 15px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+}
+
+#groupMembersScreen .member-avatar {
+    display: grid;
+    width: 38px;
+    height: 38px;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--soft-lavender);
+    color: var(--primary-purple);
+    font-weight: 700;
+}
+
+#groupMembersScreen .member-details {
+    min-width: 0;
+}
+
+#groupMembersScreen .member-details h4,
+#groupMembersScreen .member-details p {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+#groupMembersScreen .member-details h4 {
+    color: var(--heading-text);
+}
+
+#groupMembersScreen .member-details p {
+    color: var(--body-text);
+    font-size: 12px;
+}
+
+@media (max-width: 520px) {
+    #groupMembersScreen .member-card {
+        grid-template-columns: 38px minmax(0, 1fr);
+        gap: 8px 10px;
+    }
+
+    #groupMembersScreen .member-card > :last-child {
+        grid-column: 2;
+        justify-self: start;
+    }
 }
 
 @media (max-width: 760px) {
