@@ -1266,31 +1266,6 @@ function readTaskSyncJSON(key, fallback = null) {
     }
 }
 
-function upsertTaskSyncMember(name, updates = {}) {
-    const cleanName = String(name || "").trim();
-    if (!cleanName) return null;
-    const group = readTaskSyncJSON("taskSyncGroup", null);
-    const groupCode = updates.groupCode || group?.code || "";
-    const stored = readTaskSyncJSON("taskSyncMembers", []);
-    const roster = Array.isArray(stored) ? stored.slice() : Array.isArray(stored?.members) ? stored.members.slice() : [];
-    const matchingRoster = groupCode
-        ? roster.filter(member => !member.groupCode || member.groupCode === groupCode)
-        : roster;
-    const existingIndex = matchingRoster.findIndex(member => String(member.name || member.memberName || "").toLowerCase() === cleanName.toLowerCase());
-    const existing = existingIndex >= 0 ? matchingRoster[existingIndex] : null;
-    const member = {
-        ...(existing || {}),
-        ...updates,
-        id: existing?.id || `member-${Date.now()}-${matchingRoster.length + 1}`,
-        name: cleanName,
-        groupCode
-    };
-    if (existingIndex >= 0) matchingRoster[existingIndex] = member;
-    else matchingRoster.push(member);
-    localStorage.setItem("taskSyncMembers", JSON.stringify(matchingRoster));
-    return member;
-}
-
 function escapeAllocationText(value) {
     return String(value ?? "").replace(/[&<>"']/g, character => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
@@ -1298,209 +1273,8 @@ function escapeAllocationText(value) {
 }
 
 function formatCapacity(hours) {
-    return Number.isInteger(hours) ? String(hours) : hours.toFixed(1);
-}
-
-function getAllocationDeadlineDays() {
-    const schedule = readTaskSyncJSON("taskSyncSchedule", {});
-    const storedDeadline = localStorage.getItem("taskSyncDeadline")
-        || localStorage.getItem("taskSyncAssignmentDeadline")
-        || schedule?.deadline
-        || "";
-    if (!storedDeadline) return null;
-    const deadline = new Date(`${String(storedDeadline).slice(0, 10)}T00:00:00`);
-    if (Number.isNaN(deadline.getTime())) return null;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const days = Math.ceil((deadline.getTime() - today.getTime()) / 86400000);
-    return days < 0 ? 0 : Math.max(1, days);
-}
-
-function getExistingWorkload(name, id, source = {}) {
-    const saved = readTaskSyncJSON("taskSyncExistingWorkload", {});
-    const entry = Array.isArray(saved)
-        ? saved.find(item => item.name === name || item.memberId === id)
-        : saved?.[name] ?? saved?.[id];
-    const sourceHours = source.currentWorkloadHours ?? source.currentWorkload ?? source.assignedHours ?? source.workloadHours;
-    const value = typeof entry === "object" && entry !== null
-        ? entry.hours ?? entry.workloadHours ?? entry.currentWorkloadHours
-        : entry ?? sourceHours ?? 0;
-    const hours = Number(value);
-    return Number.isFinite(hours) && hours > 0 ? hours : 0;
-}
-
-function getAllocationMembers(deadlineDays) {
-    const group = readTaskSyncJSON("taskSyncGroup", null);
-    const groupCode = group?.code || "";
-    const storedRoster = readTaskSyncJSON("taskSyncMembers", null);
-    const savedRoster = Array.isArray(storedRoster)
-        ? storedRoster
-        : Array.isArray(storedRoster?.members)
-            ? storedRoster.members
-            : storedRoster && typeof storedRoster === "object"
-                ? Object.entries(storedRoster).map(([name, member]) => ({ ...(member || {}), name: member?.name || name }))
-                : null;
-    const roster = savedRoster?.filter(source => !source?.groupCode || !groupCode || source.groupCode === groupCode) || null;
-    const members = [];
-    const upsert = (source, fallbackName = "") => {
-        const name = String(source?.name ?? source?.memberName ?? source?.displayName ?? fallbackName).trim();
-        if (!name) return;
-        const availability = source?.availability && typeof source.availability === "object" ? source.availability : {};
-        const rawHours = source?.hoursPerWeek ?? source?.weeklyHours ?? source?.availableHoursPerWeek ?? source?.availableHours
-            ?? availability.hoursPerWeek ?? availability.weeklyHours ?? availability.availableHours ?? availability.hours;
-        const parsedHours = rawHours === "" || rawHours == null ? null : Number(rawHours);
-        const hoursPerWeek = Number.isFinite(parsedHours) && parsedHours >= 0 && parsedHours <= 168 ? parsedHours : null;
-        const existing = members.find(member => member.name.toLowerCase() === name.toLowerCase());
-        const member = existing || { id: String(source?.id || `member-${members.length + 1}`), name };
-        member.name = name;
-        if (hoursPerWeek !== null) member.hoursPerWeek = hoursPerWeek;
-        else if (member.hoursPerWeek === undefined) member.hoursPerWeek = null;
-        member.availableDays = source?.days ?? availability.days ?? member.availableDays ?? [];
-        member.pending = member.hoursPerWeek === null;
-        member.existingWorkload = getExistingWorkload(name, member.id, source || {});
-        member.capacityHours = member.hoursPerWeek === null ? 0 : member.hoursPerWeek * deadlineDays / 7;
-        member.baseRemaining = Math.max(0, member.capacityHours - member.existingWorkload);
-        if (!existing) members.push(member);
-    };
-
-    if (roster?.length) roster.forEach(source => upsert(source));
-
-    if (group?.leader) upsert({ name: group.leader, role: "Leader", groupCode: group.code });
-
-    const joinedAvailability = readTaskSyncJSON("taskSyncAvailability", null);
-    const joinedRecords = Array.isArray(joinedAvailability)
-        ? joinedAvailability
-        : Array.isArray(joinedAvailability?.members)
-            ? joinedAvailability.members
-            : [joinedAvailability];
-    joinedRecords.forEach(record => {
-        if (record?.member && record.hoursPerWeek
-            && (!record.groupCode || !group?.code || record.groupCode === group.code)) {
-            upsert(record, record.member);
-        }
-    });
-
-    const member3Hours = localStorage.getItem("taskSyncMember3Availability")
-        ?? localStorage.getItem("weeklyAvailability");
-    const hasMember3Record = members.some(member => member.name.toLowerCase() === "member 3");
-    if (!hasMember3Record && member3Hours !== null && Number(member3Hours) > 0) {
-        upsert({ name: "Member 3", hoursPerWeek: Number(member3Hours) });
-    }
-
-    return members.map(member => {
-        const capacityKnown = deadlineDays !== null && !member.pending;
-        member.capacityHours = capacityKnown ? member.hoursPerWeek * deadlineDays / 7 : null;
-        member.baseRemaining = capacityKnown ? Math.max(0, member.capacityHours - member.existingWorkload) : 0;
-        member.capacityUnknown = deadlineDays === null && !member.pending;
-        return member;
-    });
-}
-
-function getAllocationTasks() {
-    const savedTasks = readTaskSyncJSON("taskSyncReviewedTasks", null);
-    const reviewedDescriptions = readTaskSyncJSON("taskSyncReviewedPlan", {});
-    const sourceCards = Array.from(document.querySelectorAll("#assignmentScreen .assignment-task"));
-
-    if (Array.isArray(savedTasks) && savedTasks.length) {
-        return savedTasks.map((task, index) => ({
-            id: String(task.id || `task-${index + 1}`),
-            name: String(task.name || `Task ${index + 1}`),
-            description: String(task.description || ""),
-            hours: Number(task.hours) || 0,
-            subtasks: Array.isArray(task.subtasks) ? task.subtasks.map(String) : [],
-            dependency: String(task.dependency || "None")
-        }));
-    }
-
-    return sourceCards.map((card, index) => {
-        const id = `task-${index + 1}`;
-        const title = card.querySelector(".task-heading h3")?.textContent.trim() || `Task ${index + 1}`;
-        const name = title.replace(/^\s*\d+\.\s*/, "");
-        const hourText = card.querySelector(".task-heading span")?.textContent || "";
-        const description = reviewedDescriptions?.[name.toLowerCase().replace(/[^a-z]/g, "")]
-            ?? reviewedDescriptions?.[["research", "design", "development", "testing"][index]]
-            ?? card.querySelector("p")?.textContent.trim() ?? "";
-        const dependencyText = card.querySelector("small")?.textContent || "Dependency: None";
-        return {
-            id,
-            name,
-            description,
-            hours: Number(hourText.match(/[\d.]+/)?.[0]) || 0,
-            subtasks: Array.from(card.querySelectorAll("li"), item => item.textContent.trim()),
-            dependency: dependencyText.replace(/^Dependency:\s*/i, "").trim() || "None"
-        };
-    });
-}
-
-function updateAllocationDeadline(deadlineValue) {
-    const schedule = readTaskSyncJSON("taskSyncSchedule", {}) || {};
-    if (deadlineValue) {
-        localStorage.setItem("taskSyncDeadline", deadlineValue);
-        schedule.deadline = deadlineValue;
-    } else {
-        localStorage.removeItem("taskSyncDeadline");
-        delete schedule.deadline;
-    }
-    localStorage.setItem("taskSyncSchedule", JSON.stringify(schedule));
-    openAllocation();
-}
-
-function createAllocationSuggestions(tasks, members, previous = null) {
-    const oldAssignments = new Map((previous?.assignments || []).map(item => [item.taskId, item.memberId]));
-    const assignedHours = new Map(members.map(member => [member.id, 0]));
-    const assignments = tasks.map(task => ({
-        taskId: task.id,
-        taskName: task.name,
-        hours: task.hours,
-        memberId: "",
-        explanation: ""
-    }));
-    const order = tasks.map((task, index) => index).sort((a, b) => tasks[b].hours - tasks[a].hours || a - b);
-
-    // Keep a previously approved review when reopening; otherwise greedily balance the largest tasks first.
-    let preservedPrevious = false;
-    if (oldAssignments.size) {
-        const previousAllocationHours = new Map(members.map(member => [member.id, 0]));
-        assignments.forEach(assignment => {
-            const memberId = oldAssignments.get(assignment.taskId);
-            const member = members.find(item => item.id === memberId || item.name === previous.assignments.find(old => old.taskId === assignment.taskId)?.memberName);
-            if (member && !member.pending && member.capacityHours !== null) {
-                assignment.memberId = member.id;
-                previousAllocationHours.set(member.id, previousAllocationHours.get(member.id) + assignment.hours);
-                assignment.explanation = "Previously approved assignment; review the updated capacity before approving again.";
-            }
-        });
-        preservedPrevious = assignments.every(assignment => assignment.memberId)
-            && members.every(member => previousAllocationHours.get(member.id) <= member.baseRemaining + 0.01);
-        if (preservedPrevious) {
-            previousAllocationHours.forEach((hours, memberId) => assignedHours.set(memberId, hours));
-        } else {
-            assignments.forEach(assignment => {
-                assignment.memberId = "";
-                assignment.explanation = "";
-            });
-        }
-    }
-    if (!preservedPrevious) {
-        order.forEach(taskIndex => {
-            const task = tasks[taskIndex];
-            const candidates = members.filter(member => !member.pending && member.capacityHours !== null
-                && member.baseRemaining - (assignedHours.get(member.id) || 0) >= task.hours);
-            candidates.sort((a, b) => {
-                const aLoad = (a.existingWorkload + assignedHours.get(a.id) + task.hours) / Math.max(1, a.capacityHours);
-                const bLoad = (b.existingWorkload + assignedHours.get(b.id) + task.hours) / Math.max(1, b.capacityHours);
-                return aLoad - bLoad || (b.baseRemaining - assignedHours.get(b.id)) - (a.baseRemaining - assignedHours.get(a.id));
-            });
-            const chosen = candidates[0];
-            if (!chosen) return;
-            const assignment = assignments[taskIndex];
-            assignment.memberId = chosen.id;
-            assignedHours.set(chosen.id, assignedHours.get(chosen.id) + task.hours);
-            assignment.explanation = `${chosen.name} has enough capacity through the deadline and the lowest projected workload ratio for this task.`;
-        });
-    }
-
-    return assignments;
+    const value = Number(hours);
+    return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
 function getApprovedTaskAllocation() {
@@ -1511,23 +1285,6 @@ function getApprovedTaskAllocation() {
     ].find(allocation => allocation?.status === "Approved"
         && Array.isArray(allocation.assignments)
         && (!allocation.groupCode || !groupCode || allocation.groupCode === groupCode)) || null;
-}
-
-function openAllocation() {
-    navigateTo("allocationScreen");
-    const deadlineDays = getAllocationDeadlineDays();
-    const members = getAllocationMembers(deadlineDays);
-    const tasks = getAllocationTasks();
-    const previous = getApprovedTaskAllocation();
-    const isPreviouslyApproved = previous?.status === "Approved" && Array.isArray(previous.assignments);
-    currentAllocationReview = {
-        deadlineDays,
-        members,
-        tasks,
-        planApproved: localStorage.getItem("taskSyncPlanApproved") === "true",
-        assignments: createAllocationSuggestions(tasks, members, isPreviouslyApproved ? previous : null)
-    };
-    renderAllocationReview();
 }
 
 async function openMemberAvailability() {
@@ -1764,6 +1521,410 @@ function approveAllocation() {
     localStorage.setItem("taskSyncAllocationStatus", "Approved");
     alert("Task allocation approved successfully.");
     openSchedule();
+}
+
+function setAllocationFeedback(message, isError = false) {
+    const feedback = document.getElementById("allocationFeedback");
+    if (!feedback) return;
+    feedback.textContent = message;
+    feedback.hidden = !message;
+    feedback.classList.toggle("is-error", isError);
+    feedback.setAttribute("role", isError ? "alert" : "status");
+}
+
+function allocationCanBeChanged() {
+    return Boolean(TaskSyncAuth?.isLeader
+        && currentAllocationReview?.assignment
+        && ["plan_approved", "allocation_proposed"].includes(currentAllocationReview.assignment.stage));
+}
+
+function allocationCanBeGenerated() {
+    return allocationCanBeChanged();
+}
+
+async function openAllocation() {
+    navigateTo("allocationScreen");
+    currentAllocationReview = null;
+    const selector = document.getElementById("allocationAssignmentSelect");
+    const memberGrid = document.getElementById("memberAvailabilityGrid");
+    const taskGrid = document.getElementById("allocationTaskGrid");
+    const workloadGrid = document.getElementById("allocationWorkloadGrid");
+    if (selector) selector.innerHTML = '<option value="">Loading assignments…</option>';
+    if (memberGrid) memberGrid.innerHTML = '<p class="allocation-empty-state">Loading team availability…</p>';
+    if (taskGrid) taskGrid.innerHTML = '<p class="allocation-empty-state">Loading saved assignments…</p>';
+    if (workloadGrid) workloadGrid.innerHTML = '<p class="allocation-empty-state">Loading workload…</p>';
+    setAllocationFeedback("Loading team assignments…");
+
+    const teamId = TaskSyncAuth?.team?.id;
+    if (!TaskSyncAuth?.isAuthenticated || teamId == null) {
+        setAllocationFeedback("Sign in to view team allocations.", true);
+        if (selector) selector.innerHTML = '<option value="">Sign in required</option>';
+        return;
+    }
+
+    try {
+        const result = await TaskSyncAPI.get(`/assignments/team/${encodeURIComponent(teamId)}`);
+        const assignments = Array.isArray(result?.assignments) ? result.assignments : [];
+        currentAllocationReview = { assignmentOptions: assignments };
+        if (selector) {
+            selector.innerHTML = assignments.length
+                ? `<option value="">Choose an assignment</option>${assignments.map(item => `<option value="${escapeAllocationText(item.id)}">${escapeAllocationText(item.title || `Assignment ${item.id}`)} · ${escapeAllocationText(item.stage || "created")}</option>`).join("")}`
+                : '<option value="">No assignments available</option>';
+        }
+        if (!assignments.length) {
+            if (memberGrid) memberGrid.innerHTML = '<p class="allocation-empty-state">No team assignments have been created yet.</p>';
+            if (taskGrid) taskGrid.innerHTML = '<p class="allocation-empty-state">Create an assignment and approve its task plan before generating allocation.</p>';
+            if (workloadGrid) workloadGrid.innerHTML = '<p class="allocation-empty-state">No saved workload is available.</p>';
+            setAllocationFeedback("");
+            return;
+        }
+
+        const requestedId = Number(currentAssignmentDetail?.assignment?.id)
+            || Number(localStorage.getItem("taskSyncSelectedAllocationAssignmentId"));
+        const requested = assignments.find(item => Number(item.id) === requestedId);
+        if (requested && selector) selector.value = String(requested.id);
+        else if (assignments.length === 1 && selector) selector.value = String(assignments[0].id);
+        else {
+            setAllocationFeedback("Choose an assignment to load its saved proposal and workload.");
+            if (memberGrid) memberGrid.innerHTML = '<p class="allocation-empty-state">Select an assignment to view member availability.</p>';
+            if (taskGrid) taskGrid.innerHTML = '<p class="allocation-empty-state">Select an assignment to view or generate its allocation.</p>';
+            if (workloadGrid) workloadGrid.innerHTML = '<p class="allocation-empty-state">Select an assignment to view saved workload.</p>';
+            return;
+        }
+        await selectAllocationAssignment(selector.value);
+    } catch (error) {
+        if (selector) selector.innerHTML = '<option value="">Could not load assignments</option>';
+        if (memberGrid) memberGrid.innerHTML = '<p class="allocation-empty-state">Team availability could not be loaded.</p>';
+        if (taskGrid) taskGrid.innerHTML = '<p class="allocation-empty-state">Allocation data could not be loaded.</p>';
+        if (workloadGrid) workloadGrid.innerHTML = '<p class="allocation-empty-state">Workload data could not be loaded.</p>';
+        setAllocationFeedback(error.message || "Could not load team assignments.", true);
+    }
+}
+
+async function selectAllocationAssignment(value) {
+    const assignmentId = Number(value);
+    if (!Number.isSafeInteger(assignmentId) || assignmentId <= 0) return;
+    const option = currentAllocationReview?.assignmentOptions?.find(item => Number(item.id) === assignmentId);
+    if (!option) {
+        setAllocationFeedback("Choose an assignment returned by the server.", true);
+        return;
+    }
+    try { localStorage.setItem("taskSyncSelectedAllocationAssignmentId", String(assignmentId)); } catch (error) { /* selection is optional */ }
+    setAllocationFeedback("Loading saved allocation and workload…");
+    const taskGrid = document.getElementById("allocationTaskGrid");
+    const workloadGrid = document.getElementById("allocationWorkloadGrid");
+    if (taskGrid) taskGrid.innerHTML = '<p class="allocation-empty-state">Loading task allocation…</p>';
+    if (workloadGrid) workloadGrid.innerHTML = '<p class="allocation-empty-state">Loading workload…</p>';
+
+    try {
+        await loadAllocationAssignment(assignmentId);
+        setAllocationFeedback("");
+    } catch (error) {
+        setAllocationFeedback(error.message || "Could not load this assignment's allocation.", true);
+        if (taskGrid) taskGrid.innerHTML = '<p class="allocation-empty-state">Allocation data could not be loaded.</p>';
+        if (workloadGrid) workloadGrid.innerHTML = '<p class="allocation-empty-state">Workload data could not be loaded.</p>';
+    }
+}
+
+async function loadAllocationAssignment(assignmentId) {
+    const teamId = TaskSyncAuth?.team?.id;
+    const [detail, allocation, workloadResult, members] = await Promise.all([
+        TaskSyncAPI.get(`/assignments/${encodeURIComponent(assignmentId)}`),
+        TaskSyncAPI.get(`/allocation/assignments/${encodeURIComponent(assignmentId)}`),
+        TaskSyncAPI.get(`/tasks/assignment/${encodeURIComponent(assignmentId)}/workload`),
+        fetchTeamMembers(teamId)
+    ]);
+    if (!detail?.assignment || Number(detail.assignment.id) !== assignmentId) {
+        throw new Error("The server returned details for a different assignment.");
+    }
+    const parentTasks = (Array.isArray(detail.tasks) ? detail.tasks : []).filter(task => task.parent_task_id == null);
+    const children = new Map();
+    (Array.isArray(detail.tasks) ? detail.tasks : []).filter(task => task.parent_task_id != null).forEach(task => {
+        const key = String(task.parent_task_id);
+        if (!children.has(key)) children.set(key, []);
+        children.get(key).push(task);
+    });
+    const dependencyNames = new Map(parentTasks.map(task => [String(task.id), []]));
+    const titles = new Map(parentTasks.map(task => [String(task.id), task.title]));
+    (Array.isArray(detail.dependencies) ? detail.dependencies : []).forEach(link => {
+        dependencyNames.get(String(link.task_id))?.push(titles.get(String(link.depends_on_task_id)) || `Task ${link.depends_on_task_id}`);
+    });
+    const savedAssignments = Array.isArray(allocation?.assignments) ? allocation.assignments : [];
+    const savedByTask = new Map(savedAssignments.map(item => [String(item.taskId), item]));
+    const tasks = parentTasks.map(task => {
+        const childTasks = children.get(String(task.id)) || [];
+        const saved = savedByTask.get(String(task.id));
+        const estimated = Number(task.estimated_hours) || childTasks.reduce((sum, child) => sum + (Number(child.estimated_hours) || 0), 0);
+        return {
+            id: Number(task.id),
+            code: task.code || "",
+            title: task.title || `Task ${task.id}`,
+            hours: Number(saved?.estHours ?? estimated) || 0,
+            subtasks: childTasks.map(child => child.title),
+            dependencies: dependencyNames.get(String(task.id)) || [],
+            assignment: saved || null
+        };
+    });
+    currentAllocationReview = {
+        assignmentOptions: currentAllocationReview?.assignmentOptions || [],
+        assignmentId,
+        assignment: detail.assignment,
+        tasks,
+        members,
+        assignments: tasks.map(task => ({
+            taskId: task.id,
+            memberId: task.assignment?.memberId == null ? "" : String(task.assignment.memberId),
+            memberName: task.assignment?.memberName || "",
+            estHours: task.hours,
+            explanation: task.assignment?.explanation || "Not assigned yet.",
+            approved: Boolean(task.assignment?.approved)
+        })),
+        allocation: allocation || { stage: detail.assignment.stage, assignments: [], summary: [], warnings: [] },
+        workload: Array.isArray(workloadResult?.workload) ? workloadResult.workload : []
+    };
+    currentAssignmentDetail = detail;
+    renderAllocationReview();
+}
+
+async function generateAllocation() {
+    const state = currentAllocationReview;
+    if (!TaskSyncAuth?.isLeader) {
+        setAllocationFeedback("Only the team leader can generate an allocation.", true);
+        return;
+    }
+    if (!state?.assignmentId || !allocationCanBeGenerated()) {
+        setAllocationFeedback("Approve the task plan before generating or replacing an allocation.", true);
+        return;
+    }
+    const button = document.getElementById("generateAllocationButton");
+    if (button) button.disabled = true;
+    setAllocationFeedback("Generating an allocation from saved tasks and availability…");
+    try {
+        const result = await TaskSyncAPI.post(`/allocation/assignments/${state.assignmentId}/generate`);
+        state.allocation = result;
+        state.assignments = (Array.isArray(result?.assignments) ? result.assignments : []).map(item => ({
+            taskId: Number(item.taskId), memberId: String(item.memberId), memberName: item.memberName,
+            estHours: Number(item.estHours) || 0, explanation: item.explanation || "", approved: false
+        }));
+        renderAllocationReview();
+        try {
+            await loadAllocationAssignment(state.assignmentId);
+            setAllocationFeedback("Allocation proposal generated and loaded from the server.");
+        } catch (refreshError) {
+            renderAllocationReview();
+            setAllocationFeedback(`Allocation was generated, but saved details could not be refreshed: ${refreshError.message || "request failed"}`, true);
+        }
+    } catch (error) {
+        const missing = Array.isArray(error.payload?.missing) && error.payload.missing.length
+            ? ` Missing availability: ${error.payload.missing.join(", ")}.`
+            : "";
+        setAllocationFeedback(`${error.message || "Could not generate an allocation."}${missing}`, true);
+    } finally {
+        if (button) button.disabled = !allocationCanBeGenerated();
+    }
+}
+
+function refreshAllocationAvailability() {
+    const id = currentAllocationReview?.assignmentId;
+    if (id) void selectAllocationAssignment(String(id));
+    else void openAllocation();
+}
+
+function renderAllocationReview() {
+    const state = currentAllocationReview;
+    if (!state?.assignment) return;
+    const memberGrid = document.getElementById("memberAvailabilityGrid");
+    const taskGrid = document.getElementById("allocationTaskGrid");
+    const workloadGrid = document.getElementById("allocationWorkloadGrid");
+    const summary = document.getElementById("allocationAvailabilitySummary");
+    const deadlineNote = document.getElementById("allocationDeadlineNote");
+    const warning = document.getElementById("allocationCapacityWarning");
+    const message = document.getElementById("allocationApprovalMessage");
+    const approveButton = document.getElementById("approveAllocationButton");
+    const deadlineInput = document.getElementById("allocationDeadline");
+    const generateButton = document.getElementById("generateAllocationButton");
+    const stageDescription = document.getElementById("allocationStageDescription");
+    if (!memberGrid || !taskGrid || !workloadGrid || !approveButton) return;
+
+    const stage = state.assignment.stage || state.allocation?.stage || "created";
+    const members = state.members || [];
+    const workloadByUser = new Map(state.workload.map(item => [String(item.user_id), item]));
+    const isLeader = Boolean(TaskSyncAuth?.isLeader);
+    const canChange = allocationCanBeChanged();
+    const canGenerate = allocationCanBeGenerated();
+    const deadline = state.assignment.deadline ? String(state.assignment.deadline).slice(0, 10) : "";
+    if (deadlineInput) deadlineInput.value = deadline;
+    if (deadlineNote) deadlineNote.textContent = deadline ? `Capacity is calculated through ${formatAssignmentDeadline(deadline)}.` : "This assignment has no saved deadline.";
+    if (summary) {
+        const withAvailability = members.filter(member => member.availability_set_at && member.weekly_capacity_hours != null).length;
+        summary.textContent = `${withAvailability} of ${members.length} members submitted availability`;
+        summary.className = `allocation-summary-badge ${withAvailability === members.length && members.length ? "allocation-ready-badge" : "allocation-pending-badge"}`;
+    }
+    if (stageDescription) {
+        stageDescription.textContent = stage === "allocation_approved"
+            ? "Approved allocation saved by the group leader."
+            : stage === "allocation_proposed"
+                ? "Saved allocation proposal. The leader can review or reassign before approval."
+                : stage === "plan_approved"
+                    ? "The task plan is approved. The leader can generate a proposal or assign a parent task."
+                    : "Approve the assignment task plan before generating allocation.";
+    }
+    if (generateButton) {
+        generateButton.hidden = !isLeader;
+        generateButton.disabled = !canGenerate;
+        generateButton.textContent = stage === "allocation_proposed" ? "Regenerate Allocation" : "Generate Allocation";
+    }
+
+    memberGrid.innerHTML = members.length ? members.map(member => {
+        const hasAvailability = Boolean(member.availability_set_at && member.weekly_capacity_hours != null);
+        const workload = workloadByUser.get(String(member.id));
+        const label = hasAvailability ? `${formatCapacity(Number(member.weekly_capacity_hours))} h / week` : "Availability not submitted";
+        const initials = String(member.name || "?").split(/\s+/).map(part => part[0]).join("").slice(0, 2).toUpperCase();
+        return `<article class="member-availability-card ${hasAvailability ? "" : "pending-member-card"}">
+            <span class="member-initial">${escapeAllocationText(initials)}</span>
+            <div class="member-availability-details"><h4>${escapeAllocationText(member.name)}</h4><p>${escapeAllocationText(label)}${workload ? ` <span>· ${formatCapacity(Number(workload.capacity_hours) || 0)} h to deadline</span>` : ""}</p></div>
+            <span class="availability-badge ${hasAvailability ? "member-status-available" : "member-status-pending"}">${hasAvailability ? "Submitted" : "Pending"}</span>
+        </article>`;
+    }).join("") : '<p class="allocation-empty-state">No team members were returned by the server.</p>';
+
+    const hasProposal = Array.isArray(state.allocation?.assignments) && state.allocation.assignments.length > 0;
+    taskGrid.innerHTML = state.tasks.length ? state.tasks.map((task, index) => {
+        const assignment = state.assignments[index] || {};
+        const options = members.map(member => `<option value="${escapeAllocationText(member.id)}" ${String(assignment.memberId) === String(member.id) ? "selected" : ""}>${escapeAllocationText(member.name)}${member.availability_set_at ? "" : " · availability pending"}</option>`).join("");
+        const controls = isLeader && canChange
+            ? `<div class="allocation-assignment-control"><label for="allocation${index + 1}">Assigned member</label><select id="allocation${index + 1}" onchange="updateAllocation(${index}, this.value)"><option value="">${assignment.memberName ? "Choose a member" : "Unassigned"}</option>${options}</select></div>`
+            : `<p class="allocation-assignment-control"><strong>Assigned member:</strong> ${escapeAllocationText(assignment.memberName || "Not assigned")}</p>`;
+        const hours = Number(task.hours) || 0;
+        const hoursHint = hours > 0 ? `${formatCapacity(hours)} h` : "Estimate needed";
+        return `<article class="allocation-task-card" data-task-id="${escapeAllocationText(task.id)}">
+            <div class="allocation-task-title"><span class="allocation-task-number">${String(index + 1).padStart(2, "0")}</span><h4>${escapeAllocationText(task.title)}</h4><span class="allocation-hours">${hoursHint}</span></div>
+            ${task.subtasks.length ? `<ul>${task.subtasks.map(title => `<li>${escapeAllocationText(title)}</li>`).join("")}</ul>` : ""}
+            <p class="allocation-dependency"><strong>Depends on:</strong> ${escapeAllocationText(task.dependencies.length ? task.dependencies.join(", ") : "None")}</p>
+            ${controls}
+            ${hasProposal && assignment.explanation ? `<div class="allocation-reason">
+                <button id="allocationExplanationToggle${task.id}" class="allocation-reason-toggle" type="button" aria-expanded="false" aria-controls="allocationExplanation${task.id}" onclick="toggleAllocationExplanation(${Number(task.id)})">
+                    <span>Why this member?</span>
+                    <svg class="allocation-reason-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                </button>
+                <div id="allocationExplanation${task.id}" class="allocation-reason-panel" hidden><div class="allocation-reason-panel-inner"><p>${escapeAllocationText(assignment.explanation)}</p></div></div>
+            </div>` : ""}
+        </article>`;
+    }).join("") : '<p class="allocation-empty-state">No parent tasks are saved for this assignment. Approve a task plan first.</p>';
+
+    workloadGrid.innerHTML = state.workload.length ? state.workload.map(item => {
+        const weekly = Number(item.weekly_capacity_hours);
+        const allocated = Number(item.allocated_hours) || 0;
+        const capacity = Number(item.capacity_hours) || 0;
+        const remaining = Number(item.remaining_hours) || 0;
+        return `<article class="allocation-workload-card">
+            <div class="allocation-workload-heading"><strong>${escapeAllocationText(item.name)}</strong><span class="workload-status">${formatCapacity(weekly)} h / week</span></div>
+            <div class="allocation-workload-metrics"><span>Capacity to deadline<strong>${formatCapacity(capacity)} h</strong></span><span>Allocated here<strong>${formatCapacity(allocated)} h</strong></span><span>Remaining<strong>${formatCapacity(remaining)} h</strong></span></div>
+        </article>`;
+    }).join("") : '<p class="allocation-empty-state">No workload data was returned for this assignment.</p>';
+
+    const warnings = Array.isArray(state.allocation?.warnings) ? state.allocation.warnings : [];
+    if (warning) {
+        warning.hidden = !warnings.length;
+        warning.className = `allocation-capacity-warning ${warnings.length ? "warning-info" : ""}`;
+        warning.textContent = warnings.join(" ");
+    }
+    approveButton.hidden = !isLeader;
+    approveButton.disabled = !isLeader || stage !== "allocation_proposed";
+    approveButton.textContent = stage === "allocation_approved" ? "Allocation Approved" : "Approve Allocation →";
+    if (message) {
+        message.textContent = stage === "allocation_approved"
+            ? "The backend confirms this allocation is approved."
+            : stage === "allocation_proposed"
+                ? "Review the saved proposal and approve it when ready. The backend checks that every parent task is assigned."
+                : stage === "plan_approved"
+                    ? "Generate an allocation proposal or manually assign parent tasks."
+                    : "Approve the assignment task plan before allocation can be generated.";
+        message.className = `allocation-approval-message ${stage === "allocation_approved" ? "approval-ready-message" : ""}`;
+    }
+}
+
+function toggleAllocationExplanation(taskId) {
+    const panel = document.getElementById(`allocationExplanation${taskId}`);
+    const button = document.getElementById(`allocationExplanationToggle${taskId}`);
+    if (!panel || !button) return;
+
+    if (panel.hidden) {
+        if (panel._hideTimer) window.clearTimeout(panel._hideTimer);
+        panel.hidden = false;
+        panel.dataset.open = "true";
+        button.setAttribute("aria-expanded", "true");
+        button.classList.add("is-expanded");
+        const animateOpen = () => panel.classList.add("is-open");
+        if (typeof window.requestAnimationFrame === "function") window.requestAnimationFrame(animateOpen);
+        else animateOpen();
+        return;
+    }
+
+    panel.dataset.open = "false";
+    panel.classList.remove("is-open");
+    button.setAttribute("aria-expanded", "false");
+    button.classList.remove("is-expanded");
+    panel._hideTimer = window.setTimeout(() => {
+        if (panel.dataset.open !== "true") panel.hidden = true;
+    }, 180);
+}
+
+async function updateAllocation(taskIndex, memberId) {
+    const state = currentAllocationReview;
+    const task = state?.tasks?.[taskIndex];
+    if (!task || !allocationCanBeChanged()) return;
+    if (!TaskSyncAuth?.isLeader) {
+        setAllocationFeedback("Only the team leader can reassign tasks.", true);
+        return;
+    }
+    const userId = Number(memberId);
+    if (!Number.isSafeInteger(userId) || userId <= 0) {
+        setAllocationFeedback("Select a real team member returned by the server.", true);
+        return;
+    }
+    if (!Number.isFinite(task.hours) || task.hours <= 0 || task.hours > 10000) {
+        setAllocationFeedback("This task needs a valid estimate above 0 and no greater than 10,000 hours before it can be assigned.", true);
+        renderAllocationReview();
+        return;
+    }
+    const select = document.getElementById(`allocation${taskIndex + 1}`);
+    if (select) select.disabled = true;
+    setAllocationFeedback(`Assigning “${task.title}” and its subtasks…`);
+    try {
+        const result = await TaskSyncAPI.post(`/tasks/${task.id}/allocate`, { userId, allocatedHours: task.hours });
+        await loadAllocationAssignment(state.assignmentId);
+        const warning = result?.warning ? ` ${result.warning}` : "";
+        setAllocationFeedback(`${result?.message || "Task reassigned."}${warning}`);
+    } catch (error) {
+        setAllocationFeedback(error.message || "Could not reassign this task.", true);
+        renderAllocationReview();
+    }
+}
+
+async function approveAllocation() {
+    const state = currentAllocationReview;
+    if (!TaskSyncAuth?.isLeader) {
+        setAllocationFeedback("Only the team leader can approve an allocation.", true);
+        return;
+    }
+    if (!state?.assignmentId || state.assignment.stage !== "allocation_proposed") {
+        setAllocationFeedback("There is no pending allocation proposal to approve.", true);
+        return;
+    }
+    if (!window.confirm("Approve this saved allocation for the assignment?")) return;
+    const button = document.getElementById("approveAllocationButton");
+    if (button) button.disabled = true;
+    setAllocationFeedback("Approving the saved allocation…");
+    try {
+        const result = await TaskSyncAPI.post(`/allocation/assignments/${state.assignmentId}/approve`);
+        await loadAllocationAssignment(state.assignmentId);
+        setAllocationFeedback(`${result?.message || "Allocation approved."} Status: ${result?.stage || currentAllocationReview.assignment.stage}.`);
+    } catch (error) {
+        setAllocationFeedback(error.message || "Could not approve this allocation.", true);
+        renderAllocationReview();
+    } finally {
+        if (button) button.disabled = !TaskSyncAuth?.isLeader || currentAllocationReview?.assignment?.stage !== "allocation_proposed";
+    }
 }
 
 function openSchedule() {

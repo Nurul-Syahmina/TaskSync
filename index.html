@@ -700,7 +700,15 @@
                 <h2>Task Allocation</h2>
                 <p>Review the suggested task distribution among group members.</p>
             </div>
+            <div class="allocation-assignment-picker">
+                <label for="allocationAssignmentSelect">Assignment</label>
+                <select id="allocationAssignmentSelect" onchange="selectAllocationAssignment(this.value)">
+                    <option value="">Loading assignments…</option>
+                </select>
+            </div>
         </div>
+
+        <p id="allocationFeedback" class="allocation-feedback" role="status" aria-live="polite" hidden></p>
 
         <section class="allocation-availability" aria-labelledby="allocationAvailabilityTitle">
             <div class="allocation-section-heading">
@@ -710,7 +718,7 @@
                 </div>
                 <div class="allocation-review-controls">
                     <label for="allocationDeadline">Assignment deadline</label>
-                    <input id="allocationDeadline" type="date" onchange="updateAllocationDeadline(this.value)">
+                    <input id="allocationDeadline" type="date" aria-readonly="true" disabled>
                     <span id="allocationAvailabilitySummary" class="allocation-summary-badge">Loading members…</span>
                 </div>
             </div>
@@ -721,8 +729,9 @@
             <div class="allocation-section-heading allocation-task-heading">
                 <div>
                     <h3 id="suggestedAllocationTitle">Suggested Task Distribution</h3>
-                    <p>Assign each task to an available member</p>
+                    <p id="allocationStageDescription">Server-generated suggestions are shown here.</p>
                 </div>
+                <button id="generateAllocationButton" class="primary-btn" type="button" onclick="generateAllocation()" disabled>Generate Allocation</button>
             </div>
 
             <div id="allocationTaskGrid" class="allocation-task-grid" aria-live="polite"></div>
@@ -732,7 +741,7 @@
 
         <section class="allocation-workload" aria-labelledby="allocationWorkloadTitle">
             <div class="allocation-section-heading">
-                <div><h3 id="allocationWorkloadTitle">Workload After Allocation</h3><p>Remaining capacity includes current workload and these assignments.</p></div>
+                <div><h3 id="allocationWorkloadTitle">Workload for This Assignment</h3><p>Capacity is calculated through this assignment’s deadline. Allocated hours reflect saved backend records.</p></div>
             </div>
             <div id="allocationWorkloadGrid" class="allocation-workload-grid" aria-live="polite"></div>
         </section>
