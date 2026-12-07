@@ -4117,7 +4117,7 @@ footer {
 }
 
 #dashboardScreen .member-info strong {
-    color: #302A40;
+    color: var(--heading-text);
 }
 
 #dashboardScreen .dashboard-stats {
@@ -7062,5 +7062,158 @@ footer {
 @media (max-width: 480px) {
     :root {
         --footer-fixed-offset: 52px;
+    }
+}
+
+/* Group creation confirmation */
+#formSection > #result.group-created-result {
+    position: relative;
+    width: min(100%, 560px);
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+    border-radius: 22px;
+    background: var(--white-card);
+    color: var(--heading-text);
+    box-shadow: 0 20px 56px rgba(48, 30, 91, .14);
+    line-height: 1.5;
+}
+
+#result.group-created-result > .back-btn {
+    position: absolute;
+    margin: 20px;
+    z-index: 1;
+}
+
+#result.group-created-result .group-created-card {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    padding: 76px 36px 32px;
+    text-align: center;
+}
+
+#result.group-created-result .group-created-icon {
+    display: grid;
+    width: 54px;
+    height: 54px;
+    margin-bottom: 14px;
+    place-items: center;
+    border-radius: 18px;
+    background: var(--success-background);
+    color: var(--success);
+    font-size: 30px;
+    font-weight: 700;
+}
+
+#result.group-created-result .group-created-kicker {
+    margin: 0 0 4px;
+    color: var(--primary-purple);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .1em;
+}
+
+#result.group-created-result h3 {
+    margin: 0 0 8px;
+    color: var(--heading-text);
+    font-family: var(--font-display);
+    font-size: clamp(21px, 3vw, 26px);
+    line-height: 1.3;
+}
+
+#result.group-created-result .group-created-name {
+    max-width: 100%;
+    margin: 0 0 10px;
+    color: var(--primary-purple);
+    font-size: 16px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+#result.group-created-result .group-created-instruction,
+#result.group-created-result .group-created-note {
+    max-width: 390px;
+    color: var(--body-text);
+    font-size: 14px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+
+#result.group-created-result .group-created-code-row {
+    display: flex;
+    width: 100%;
+    max-width: 390px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 20px;
+    padding: 10px 12px 10px 20px;
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    background: var(--soft-blue);
+}
+
+#result.group-created-result .group-created-code {
+    min-width: 0;
+    color: var(--primary-purple);
+    font-size: clamp(24px, 5vw, 32px);
+    font-weight: 700;
+    letter-spacing: .12em;
+    overflow-wrap: anywhere;
+}
+
+#result.group-created-result .group-copy-button {
+    flex: 0 0 auto;
+    min-height: 42px;
+    padding: 10px 15px;
+    border-radius: 11px;
+    font-size: 13px;
+}
+
+#result.group-created-result .group-copy-feedback {
+    min-height: 20px;
+    margin-top: 6px;
+    color: var(--success);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+#result.group-created-result .group-copy-feedback.is-error {
+    color: var(--error);
+}
+
+#result.group-created-result .group-created-note {
+    margin-top: 10px;
+    font-size: 13px;
+}
+
+html[data-theme="dark"] #formSection > #result.group-created-result {
+    box-shadow: 0 20px 56px rgba(0, 0, 0, .3);
+}
+
+@media (max-width: 600px) {
+    #formSection > #result.group-created-result {
+        border-radius: 18px;
+    }
+
+    #result.group-created-result > .back-btn {
+        margin: 14px;
+    }
+
+    #result.group-created-result .group-created-card {
+        padding: 68px 20px 25px;
+    }
+
+    #result.group-created-result .group-created-code-row {
+        padding-left: 13px;
+        gap: 8px;
+    }
+
+    #result.group-created-result .group-copy-button {
+        padding: 9px 11px;
     }
 }

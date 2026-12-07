@@ -71,16 +71,60 @@ function createGroup() {
 
     const result = document.getElementById("result");
     result.classList.remove("join-success-result");
+    result.classList.add("group-created-result");
 
     result.innerHTML = `
-        <button class="back-btn" type="button" onclick="showForm('create')">Back</button>
-        <h3>Group Created Successfully!</h3>
-        <p>Your group name: <strong>${groupName}</strong></p>
-        <p>Share this invitation code with your members:</p>
-        <span class="code">${code}</span>
-        <p>Members can use this code to join your group.</p>
+        <button class="back-btn" type="button" onclick="showForm('home')">Back</button>
+        <article class="group-created-card">
+            <div class="group-created-icon" aria-hidden="true">✓</div>
+            <p class="group-created-kicker">GROUP READY</p>
+            <h3>Group Created Successfully!</h3>
+            <p class="group-created-name">${escapeGroupText(group.name)}</p>
+            <p class="group-created-instruction">Share this invitation code with your group members to let them join.</p>
+            <div class="group-created-code-row">
+                <span class="group-created-code" id="groupInviteCode">${escapeGroupText(group.code)}</span>
+                <button class="primary-btn group-copy-button" type="button" onclick="copyGroupInviteCode()">Copy Code</button>
+            </div>
+            <p class="group-copy-feedback" id="groupCopyFeedback" role="status" aria-live="polite"></p>
+            <p class="group-created-note">Members can use this code to join your group.</p>
+        </article>
     `;
     navigateTo("result");
+}
+
+function escapeGroupText(value) {
+    return String(value).replace(/[&<>"']/g, character => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[character]);
+}
+
+async function copyGroupInviteCode() {
+    const code = document.getElementById("groupInviteCode")?.textContent?.trim();
+    const feedback = document.getElementById("groupCopyFeedback");
+    if (!code || !feedback) return;
+    feedback.classList.remove("is-error");
+
+    try {
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(code);
+        } else {
+            const temporaryInput = document.createElement("textarea");
+            temporaryInput.value = code;
+            temporaryInput.setAttribute("readonly", "");
+            temporaryInput.style.position = "fixed";
+            temporaryInput.style.opacity = "0";
+            document.body.appendChild(temporaryInput);
+            temporaryInput.select();
+            const copied = document.execCommand("copy");
+            temporaryInput.remove();
+            if (!copied) throw new Error("Copy command failed");
+        }
+        feedback.textContent = "Code copied!";
+        feedback.classList.add("is-visible");
+    } catch (error) {
+        feedback.textContent = "Copy unavailable. Please select and copy the code.";
+        feedback.classList.add("is-visible", "is-error");
+    }
 }
 
 
@@ -108,6 +152,7 @@ function joinGroup() {
 
     const result = document.getElementById("result");
     result.classList.add("join-success-result");
+    result.classList.remove("group-created-result");
 
     result.innerHTML = `
         <button class="back-btn" type="button" onclick="showForm('join')">Back</button>
