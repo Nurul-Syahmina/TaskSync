@@ -59,6 +59,7 @@ function createGroup() {
     localStorage.setItem("taskSyncGroup", JSON.stringify(group));
 
     const result = document.getElementById("result");
+    result.classList.remove("join-success-result");
 
     result.innerHTML = `
         <h3>Group Created Successfully!</h3>
@@ -90,16 +91,28 @@ function joinGroup() {
     localStorage.setItem("taskSyncMember", memberName);
 
     const result = document.getElementById("result");
+    result.classList.add("join-success-result");
 
     result.innerHTML = `
-        <h3>Welcome to TaskSync!</h3>
-        <p>Hello, <strong>${memberName}</strong>!</p>
-        <p>You have successfully joined:</p>
-        <strong>${savedGroup.name}</strong>
-        <p>Your next step is to submit your weekly availability.</p>
-
-        <button class="primary-btn full-btn" onclick="openAvailability()">
-            Continue
+        <div class="join-success-heading">
+            <span class="join-success-check" aria-hidden="true">✓</span>
+            <div>
+                <span class="join-success-kicker">GROUP JOINED</span>
+                <h3>Welcome to TaskSync, ${memberName}!</h3>
+                <p>You are now part of your academic team workspace.</p>
+            </div>
+        </div>
+        <div class="join-success-details">
+            <span class="join-success-label">YOUR GROUP</span>
+            <strong>${savedGroup.name}</strong>
+            <p>Your group is ready. Add your weekly availability so the leader can plan the work.</p>
+        </div>
+        <div class="join-success-next">
+            <span class="join-next-number">1</span>
+            <div><strong>Next step: Weekly availability</strong><p>Choose the days and hours you can work.</p></div>
+        </div>
+        <button class="primary-btn full-btn join-success-continue" onclick="openAvailability()">
+            Set Up Availability <span aria-hidden="true">→</span>
         </button>
     `;
 
