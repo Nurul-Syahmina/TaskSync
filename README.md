@@ -1,88 +1,36 @@
-# TaskSync – Smart Group Assignment Management System
+# Member D: Feature 1 AI integration
 
-**TaskSync** is a web-based application designed to help university students manage group assignments more effectively. It helps student teams break down assignment requirements, distribute tasks based on members' availability and adapt their schedules when delays occur.
+This is a backend-side starter module for Gemini. It accepts text extracted from a PDF and returns structured assignment requirements, rubric criteria, a deadline when stated, and a task/subtask plan. It uses Gemini's `generateContent` REST endpoint with JSON output constrained by a schema. The browser should never receive the Gemini API key.
 
-## 🎯 Project Objectives
+## Handoff assumptions to confirm with Member B
 
-- Simplify group assignment planning and task management.
-- Distribute workloads based on members' estimated availability.
-- Improve collaboration and visibility of task progress.
-- Help groups respond to delays through automatic schedule adjustments.
+- Their PDF upload route extracts readable text before calling this module.
+- The backend runs Node.js 18 or newer (for built-in `fetch`).
+- The backend has a Gemini API key and chooses a model available to the team's Google AI Studio project.
+- The backend stores the returned JSON plan; Member C can map its fields to the final tables.
 
-## ✨ Key Features
+## Integration sketch
 
-### 1. AI Assignment Breakdown
-- Upload assignment briefs in PDF format.
-- Extract assignment requirements and grading criteria.
-- Identify the final submission deadline when available.
-- Generate parent tasks and subtasks.
-- Estimate the hours required for each subtask.
-- Identify task dependencies.
+```js
+const { analyzeAssignment } = require("./member-d/assignment-analyzer");
 
-### 2. Explainable Task Allocation
-- Allow members to submit and update their weekly availability.
-- Calculate each member's estimated capacity until the deadline.
-- Automatically allocate parent tasks based on availability and workload.
-- Keep subtasks under the same parent task assigned to one member.
-- Provide explanations for task assignments.
-- Warn the group leader when available capacity is insufficient.
-- Allow the leader to review, reassign and approve allocations.
-- Allow members to view approved task allocations and workload distribution.
+const plan = await analyzeAssignment({
+  text: extractedPdfText,
+  apiKey: process.env.GEMINI_API_KEY,
+  model: process.env.GEMINI_MODEL,
+  endpoint: process.env.GEMINI_API_URL // optional; defaults to Gemini generateContent
+});
+```
 
-### 3. Automatic Re-planning
-- Allow members to report task delays and progress.
-- Identify tasks affected by delays and task dependencies.
-- Generate a revised schedule.
-- Allow the group leader to review and approve schedule changes.
-- Share updated schedules with group members.
+Set `GEMINI_API_KEY`, `GEMINI_MODEL`, and optionally `GEMINI_API_URL` in the backend's local environment file. Keep that file out of Git and never paste keys into source code or commit history. Gemini uses the `x-goog-api-key` header and supports JSON output with a response schema.
 
-## 🛠️ Technology Stack
+## Step-by-step for your branch
 
-The following technologies are planned for development:
+1. Open the actual TaskSync project folder in VS Code. Confirm the branch your team wants you to use (the screenshot currently shows `feature/backend`).
+2. Check `git status` before editing.
+3. Copy this `member-d` folder into the project root (or place the JS module under the backend folder if Member B agrees on the path).
+4. Send Member B the JSON fields and integration sketch above. Agree on the endpoint, extracted-text shape, module path, and Gemini model.
+5. Ask Member C to confirm how they want task IDs, estimated hours, dependencies, requirements, and rubric criteria represented in MySQL.
+6. Run a few assignment briefs through the backend after the provider is configured. Check that missing deadlines stay null, rubric weights are retained when present, estimates are positive, and dependencies point to existing IDs.
+7. Commit only the Member D files after reviewing the staged file list. Push to the existing feature branch and open a PR if your team uses PRs.
 
-| Component | Technology |
-|---|---|
-| Frontend | HTML, CSS, JavaScript |
-| Backend | Node.js, Express.js |
-| Database | MySQL |
-| AI Integration | Google Gemini API |
-| Version Control | Git, GitHub |
-
-*The technology stack may be updated as development progresses.*
-
-## 🏗️ System Architecture
-
-TaskSync follows a client-server architecture:
-
-1. **Frontend:** Provides the user interface for group creation, assignment management, task allocation and progress tracking.
-2. **Backend:** Handles application logic, API requests, task allocation and schedule calculations.
-3. **Database:** Stores group information, members, assignments, tasks, availability, allocations, progress and schedules.
-4. **AI Service:** Processes assignment information and generates structured task breakdowns.
-
-## 👥 Team Members
-
-| Member | Responsibility |
-|---|---|
-| Member 1 | Technical Lead, Backend & Algorithms |
-| Member 2 | UI/UX & Frontend Development |
-| Member 3 | AI Integration |
-| Member 4 | Feature 3 Development & Quality Assurance |
-
-## 🚧 Project Status
-
-**Currently in development.**
-
-This project is being developed as part of the ILMUcode: Jom Bina Hackathon.
-
----
-
-## 📌 Development Goals
-
-- [ ] Set up the project repository and development environment.
-- [ ] Design the MySQL database.
-- [ ] Develop group creation and joining functionality.
-- [ ] Implement AI-powered assignment breakdown.
-- [ ] Implement task allocation and workload calculation.
-- [ ] Implement progress tracking and automatic re-planning.
-- [ ] Integrate all system components.
-- [ ] Perform testing and prepare the final demonstration.
