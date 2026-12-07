@@ -3627,6 +3627,176 @@ footer {
     }
 }
 
+/* Join Group screen */
+#formSection > #joinForm {
+    display: grid;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    align-items: stretch;
+    gap: 0 34px;
+    width: min(100%, 920px);
+    max-width: 920px;
+    padding: 26px;
+    overflow: visible;
+}
+
+#joinForm > .back-btn {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin: 0 0 20px;
+}
+
+#joinForm .join-intro-panel {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 340px;
+    padding: 30px;
+    border-radius: 16px;
+    background: linear-gradient(145deg, #F1EBFF, #F8F6FF);
+    border: 1px solid #E7DEFF;
+}
+
+#joinForm .join-icon {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 24px;
+    border-radius: 14px;
+    color: #6338D7;
+    background: white;
+    box-shadow: 0 6px 18px rgba(70, 40, 130, 0.09);
+    font-size: 26px;
+    font-weight: 700;
+}
+
+#joinForm .join-eyebrow,
+#joinForm .join-step {
+    color: #744FE0;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.1px;
+}
+
+#joinForm .join-intro-panel h2 {
+    max-width: 320px;
+    margin: 10px 0;
+    color: #2C2450;
+    font-size: clamp(24px, 2.4vw, 32px);
+    line-height: 1.18;
+}
+
+#joinForm .join-intro-panel p {
+    max-width: 340px;
+    margin: 0;
+    color: #6F6A80;
+    font-size: 14px;
+    line-height: 1.65;
+}
+
+#joinForm .join-code-hint {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 26px;
+    padding-top: 18px;
+    border-top: 1px solid #DED4FA;
+    color: #51436F;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+#joinForm .join-hint-mark {
+    display: grid;
+    place-items: center;
+    flex: 0 0 20px;
+    height: 20px;
+    border-radius: 50%;
+    color: white;
+    background: #8060DF;
+    font-weight: 700;
+}
+
+#joinForm .join-form-fields {
+    align-self: center;
+    padding: 10px 8px;
+}
+
+#joinForm .join-form-fields h2 {
+    margin: 8px 0 6px;
+    color: #6338D7;
+    font-size: 27px;
+}
+
+#joinForm .join-form-fields > p {
+    margin: 0 0 20px;
+    color: #777;
+    line-height: 1.55;
+}
+
+#joinForm .join-form-fields label {
+    margin: 14px 0 7px;
+}
+
+#joinForm .join-form-fields input {
+    min-height: 46px;
+    border-radius: 10px;
+}
+
+#joinForm #groupCode {
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+}
+
+#joinForm #joinCodeHelp {
+    display: block;
+    margin-top: 6px;
+    color: #827B94;
+    font-size: 12px;
+}
+
+#joinForm .join-form-fields .full-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 48px;
+    margin-top: 22px;
+    border-radius: 10px;
+    transition: transform 160ms ease, box-shadow 160ms ease, background 160ms ease;
+}
+
+#joinForm .join-form-fields .full-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 18px rgba(99, 56, 215, 0.22);
+}
+
+@media (max-width: 700px) {
+    #formSection > #joinForm {
+        grid-template-columns: 1fr;
+        gap: 18px;
+        padding: 18px;
+    }
+
+    #joinForm .join-intro-panel {
+        min-height: 0;
+        padding: 22px;
+    }
+
+    #joinForm .join-icon {
+        margin-bottom: 15px;
+    }
+
+    #joinForm .join-code-hint {
+        margin-top: 16px;
+        padding-top: 13px;
+    }
+
+    #joinForm .join-form-fields {
+        padding: 4px 2px 8px;
+    }
+}
+
 @media (max-width: 520px) {
     #dashboardScreen .welcome-card {
         grid-template-columns: 1fr;

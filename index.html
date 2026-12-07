@@ -70,24 +70,33 @@
 
             <!-- Join Group -->
             <div id="joinForm" class="form-card screen hidden">
-                <button class="back-btn" onclick="showForm('home')">
-    ← Back
-</button>
-                <h2>Join Your Group</h2>
-                <p>Enter the invitation code shared by your leader.</p>
+                <button class="back-btn" onclick="showForm('home')">← Back</button>
 
-                <label>Your Name</label>
-                <input type="text" id="memberName"
-                    placeholder="Enter your name">
+                <aside class="join-intro-panel">
+                    <span class="join-icon" aria-hidden="true">↗</span>
+                    <span class="join-eyebrow">TASKSYNC WORKSPACE</span>
+                    <h2>Better work starts together.</h2>
+                    <p>Join your classmates in one shared space to coordinate tasks, availability, and project progress.</p>
+                    <div class="join-code-hint">
+                        <span class="join-hint-mark" aria-hidden="true">i</span>
+                        <span>Ask your group leader for the invitation code.</span>
+                    </div>
+                </aside>
 
-                <label>Invitation Code</label>
-                <input type="text" id="groupCode"
-                    placeholder="e.g. TS1234">
+                <div class="join-form-fields">
+                    <span class="join-step">JOIN A GROUP</span>
+                    <h2>Join Your Group</h2>
+                    <p>Enter your name and the invitation code shared by your leader.</p>
 
-                <button class="primary-btn full-btn"
-                    onclick="joinGroup()">
-                    Join Group
-                </button>
+                    <label for="memberName">Your Name</label>
+                    <input type="text" id="memberName" placeholder="Enter your name" autocomplete="name">
+
+                    <label for="groupCode">Invitation Code</label>
+                    <input type="text" id="groupCode" placeholder="e.g. TS1234" autocomplete="off" maxlength="6" aria-describedby="joinCodeHelp">
+                    <small id="joinCodeHelp">Invitation codes start with TS.</small>
+
+                    <button class="primary-btn full-btn" onclick="joinGroup()">Join Group <span aria-hidden="true">→</span></button>
+                </div>
             </div>
 
 
