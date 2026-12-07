@@ -197,8 +197,8 @@
                     <input type="text" id="memberName" placeholder="Enter your name" autocomplete="name">
 
                     <label for="groupCode">Invitation Code</label>
-                    <input type="text" id="groupCode" placeholder="e.g. TS1234" autocomplete="off" maxlength="6" aria-describedby="joinCodeHelp">
-                    <small id="joinCodeHelp">Invitation codes start with TS.</small>
+                    <input type="text" id="groupCode" placeholder="Enter invitation code" autocomplete="off" maxlength="8" aria-describedby="joinCodeHelp">
+                    <small id="joinCodeHelp">Enter the code shared by your group leader.</small>
 
                     <button class="primary-btn full-btn" onclick="joinGroup()">Join Group</button>
                 </div>
@@ -1059,6 +1059,7 @@
         <p>© 2026 TaskSync. Built for better teamwork.</p>
     </footer>
 
+    <script src="api.js"></script>
     <script src="app.js"></script>
 
 </body>

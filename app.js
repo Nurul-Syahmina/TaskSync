@@ -39,7 +39,35 @@ function backToJoinSuccess() {
     navigateTo("result");
 }
 
-function createGroup() {
+function saveAuthenticatedGroupData(session, inviteCode = "") {
+    const { user, team } = session;
+    const code = team.inviteCode || inviteCode;
+    const group = {
+        id: team.id,
+        name: team.name,
+        leader: team.role === "leader" ? user.name : "",
+        code
+    };
+
+    try {
+        localStorage.setItem("taskSyncGroup", JSON.stringify(group));
+        localStorage.setItem("taskSyncMember", user.name);
+        localStorage.setItem("taskSyncMembers", JSON.stringify([{
+            id: user.id,
+            name: user.name,
+            role: team.role,
+            teamId: team.id,
+            groupCode: code,
+            days: [],
+            hoursPerWeek: null
+        }]));
+        return true;
+    } catch (error) {
+        return false;
+    }
+}
+
+async function createGroup() {
     const groupName = document.getElementById("groupName").value.trim();
     const leaderName = document.getElementById("leaderName").value.trim();
 
@@ -48,26 +76,38 @@ function createGroup() {
         return;
     }
 
-    const code = "TS" + Math.floor(1000 + Math.random() * 9000);
+    const submitButton = document.querySelector("#createForm .create-group-submit");
+    if (submitButton) submitButton.disabled = true;
+
+    let createdSession;
+    let storageResult = { persisted: false };
+    let identityPersisted = false;
+    try {
+        createdSession = await TaskSyncAPI.post("/auth/start-group", {
+            name: leaderName,
+            groupName
+        }, { auth: false });
+        storageResult = TaskSyncAuth.setSession(createdSession);
+        identityPersisted = saveAuthenticatedGroupData(createdSession);
+        try {
+            localStorage.removeItem("taskSyncAvailability");
+            localStorage.removeItem("taskSyncMember3Availability");
+            localStorage.removeItem("weeklyAvailability");
+        } catch (error) {
+            // Session data is still kept in memory when browser storage is restricted.
+        }
+    } catch (error) {
+        alert(error.message || "Could not create the group. Please try again.");
+        return;
+    } finally {
+        if (submitButton) submitButton.disabled = false;
+    }
 
     const group = {
-        name: groupName,
-        leader: leaderName,
-        code: code
+        name: createdSession.team.name,
+        leader: createdSession.user.name,
+        code: createdSession.team.inviteCode
     };
-
-    localStorage.setItem("taskSyncGroup", JSON.stringify(group));
-    localStorage.setItem("taskSyncMembers", JSON.stringify([{
-        id: `leader-${code}`,
-        name: leaderName,
-        role: "Leader",
-        groupCode: code,
-        days: [],
-        hoursPerWeek: null
-    }]));
-    localStorage.removeItem("taskSyncAvailability");
-    localStorage.removeItem("taskSyncMember3Availability");
-    localStorage.removeItem("weeklyAvailability");
 
     const result = document.getElementById("result");
     result.classList.remove("join-success-result");
@@ -90,6 +130,9 @@ function createGroup() {
         </article>
     `;
     navigateTo("result");
+    if (!storageResult.persisted || !identityPersisted) {
+        alert("Your group was created, but this browser could not save the session. Keep this page open while you continue.");
+    }
 }
 
 function escapeGroupText(value) {
@@ -128,7 +171,7 @@ async function copyGroupInviteCode() {
 }
 
 
-function joinGroup() {
+async function joinGroup() {
     const memberName = document.getElementById("memberName").value.trim();
     const enteredCode = document.getElementById("groupCode").value.trim().toUpperCase();
 
@@ -137,18 +180,28 @@ function joinGroup() {
         return;
     }
 
-    const savedGroup = JSON.parse(localStorage.getItem("taskSyncGroup"));
+    const submitButton = document.querySelector("#joinForm button.primary-btn.full-btn");
+    if (submitButton) submitButton.disabled = true;
 
-    if (!savedGroup || enteredCode !== savedGroup.code) {
-        alert("Invalid group code. Please try again.");
+    let joinedSession;
+    let storageResult;
+    let identityPersisted = false;
+    try {
+        joinedSession = await TaskSyncAPI.post("/auth/join", {
+            inviteCode: enteredCode,
+            name: memberName
+        }, { auth: false });
+        storageResult = TaskSyncAuth.setSession(joinedSession);
+        identityPersisted = saveAuthenticatedGroupData(joinedSession, enteredCode);
+    } catch (error) {
+        alert(error.message || "Could not join the group. Please check the invitation code and try again.");
         return;
+    } finally {
+        if (submitButton) submitButton.disabled = false;
     }
 
-    localStorage.setItem("taskSyncMember", memberName);
-    upsertTaskSyncMember(memberName, {
-        role: memberName === savedGroup.leader ? "Leader" : "Member",
-        groupCode: savedGroup.code
-    });
+    const actualMemberName = joinedSession.user.name;
+    const actualGroupName = joinedSession.team.name;
 
     const result = document.getElementById("result");
     result.classList.add("join-success-result");
@@ -160,13 +213,13 @@ function joinGroup() {
             <span class="join-success-check" aria-hidden="true">✓</span>
             <div>
                 <span class="join-success-kicker">GROUP JOINED</span>
-                <h3>Welcome to TaskSync, ${memberName}!</h3>
+            <h3>Welcome to TaskSync, ${escapeGroupText(actualMemberName)}!</h3>
                 <p>You are now part of your academic team workspace.</p>
             </div>
         </div>
         <div class="join-success-details">
             <span class="join-success-label">YOUR GROUP</span>
-            <strong>${savedGroup.name}</strong>
+            <strong>${escapeGroupText(actualGroupName)}</strong>
             <p>Your group is ready. Add your weekly availability so the leader can plan the work.</p>
         </div>
         <div class="join-success-next">
@@ -179,6 +232,9 @@ function joinGroup() {
     `;
 
     navigateTo("result");
+    if (!storageResult.persisted || !identityPersisted) {
+        alert("You joined the group, but this browser could not save the session. Keep this page open while you continue.");
+    }
 }
 
 function openAvailability() {
@@ -253,6 +309,26 @@ function submitAvailability() {
 
 
 function goToDashboard() {
+    const auth = TaskSyncAuth;
+    const authenticatedUser = auth?.user;
+    const authenticatedTeam = auth?.team;
+    if (auth?.isAuthenticated && authenticatedUser && authenticatedTeam) {
+        const savedGroup = readTaskSyncJSON("taskSyncGroup", null);
+        const savedAvailability = readTaskSyncJSON("taskSyncAvailability", null);
+        navigateTo("dashboardScreen");
+        document.getElementById("dashboardGroupName").textContent = authenticatedTeam.name;
+        document.getElementById("dashboardMemberName").textContent = authenticatedUser.name;
+        document.getElementById("profileIcon").textContent = authenticatedUser.name.charAt(0).toUpperCase();
+        document.getElementById("groupCodeDisplay").textContent = `Group Code: ${authenticatedTeam.inviteCode || savedGroup?.code || "—"}`;
+        const hasMatchingAvailability = savedAvailability
+            && savedAvailability.member === authenticatedUser.name
+            && (!savedAvailability.groupCode || savedAvailability.groupCode === (authenticatedTeam.inviteCode || savedGroup?.code));
+        document.getElementById("availabilityDisplay").textContent = hasMatchingAvailability
+            ? `${savedAvailability.days.join(", ")} | ${savedAvailability.hoursPerWeek} hours/week`
+            : "Availability not set";
+        return;
+    }
+
     const group = JSON.parse(
         localStorage.getItem("taskSyncGroup")
     );
@@ -284,6 +360,31 @@ function goToDashboard() {
     document.getElementById("availabilityDisplay").textContent =
         availability.days.join(", ") +
         " | " + availability.hoursPerWeek + " hours/week";
+}
+
+async function initializeTaskSyncSession() {
+    const result = await TaskSyncAuth.restoreSession();
+    if (result.authenticated) {
+        if (!result.verified && result.error) {
+            console.warn("TaskSync could not verify the saved session because the API is unavailable; the saved session was retained.", result.error);
+        }
+        goToDashboard();
+        return;
+    }
+
+    navigateTo("welcomeScreen");
+    if (result.expired) {
+        for (const key of ["taskSyncGroup", "taskSyncMember", "taskSyncMembers", "taskSyncAvailability"]) {
+            try { localStorage.removeItem(key); } catch (error) { /* ignore unavailable storage */ }
+        }
+        alert("Your saved session is no longer valid. Please return to the welcome screen and join your group again.");
+    }
+}
+
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initializeTaskSyncSession, { once: true });
+} else {
+    void initializeTaskSyncSession();
 }
 
 function openAssignment() {
