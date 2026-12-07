@@ -68,6 +68,41 @@ Each assignment: `{ taskId, code, title, memberId, memberName, estHours, explana
 `warnings` holds the capacity messages (FR-20). Capacity = weekly hours x weeks from now (or `start_date`) to the deadline.
 
 ## Feature 3 (Member 4)
-Existing endpoints: `POST /tasks/:id/progress`, `PATCH /tasks/:id`, and `/replanning/...`.
-`delay_reports` is in the schema. The current `/replanning` proposal is a placeholder date shift. It does not use
-dependencies and must be replaced by the dependency-aware re-planning logic before the demo.
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/replanning/assignments/:assignmentId/delay-reports` | Authenticated team member. Reports a delayed parent task; does not change the task schedule. |
+| POST | `/replanning/assignments/:assignmentId/proposals` | Authenticated team member. Generates a dependency-aware proposal from `{ delayReportId }`; rejects infeasible schedules and assignments with another pending proposal. |
+| GET | `/replanning/assignments/:assignmentId/proposals` | Any team member can list proposals for the assignment. |
+| PATCH | `/replanning/proposals/:proposalId/review` | Team leader approves or rejects a pending proposal. Approval applies its proposed task due dates. |
+
+Delay report request body:
+
+```json
+{
+  "taskId": 23,
+  "newDueDate": "2026-11-20",
+  "reason": "The research task needs more time because two sources are unavailable."
+}
+```
+
+`taskId` must identify a parent task in the URL assignment, and the caller must belong to that assignment's team. `newDueDate` must be a real `YYYY-MM-DD` date and later than the task's current due date when one exists. `reason` is trimmed, must not be empty, and is limited to 500 characters.
+
+Success: `201 { "delayReport": { "id": 123, "assignmentId": 4, "taskId": 23, "reportedBy": 12, "oldDueDate": "2026-11-18", "newDueDate": "2026-11-20", "reason": "The research task needs more time because two sources are unavailable." } }`.
+
+Validation failures and subtask reports return `400`; a task/assignment/team membership mismatch returns `404`; a proposed date that is not later than the existing due date returns `409`; an unexpected database failure returns `500`. Submitting a delay report records it in `delay_reports` but does not update `tasks.due_date` or create a proposal.
+
+Task progress endpoints: `POST /tasks/:id/progress` and `PATCH /tasks/:id`.
+
+Proposal-generation request body:
+
+```json
+{ "delayReportId": 123 }
+```
+
+The report must belong to the assignment, identify an unfinished parent task, and not have been used in an already-reviewed proposal. A task due date changed after the report was submitted makes the report stale. The requester must be a team member. The response keeps changes as an array and includes `delayReportId`, `previousDueDate`, `proposedDueDate`, `progressPercent`, `remainingHours`, `affectedBy`, and `reason` for each changed task. It also includes `feasible` and `warnings`.
+
+Remaining work normally uses the latest parent-task progress. If any subtask has a progress record, the parent's remaining hours are instead calculated from all its subtasks (an unreported subtask counts as 0% complete); parent-level progress is ignored for that calculation so completed work is not counted twice. Re-planning orders dependency-constrained tasks and also levels affected tasks assigned to the same member in stable task-ID order against that member's weekly capacity.
+
+Success: `201 { "proposal": { "id": 44, "status": "pending", "delayReportId": 123, "feasible": true, "warnings": [], "changes": [{ "taskId": 23, "title": "Research", "delayReportId": 123, "previousDueDate": "2026-11-18", "proposedDueDate": "2026-11-20", "progressPercent": 25, "remainingHours": 6, "affectedBy": [], "reason": "Uses the delay report's proposed due date 2026-11-20; 6 hours remain." }] } }`.
+
+Invalid IDs or request bodies return `400`; missing assignment/report or non-member access returns `404`; completed/stale/already-reviewed reports, an existing pending proposal, or an infeasible schedule return `409`. Infeasible responses include a `code` and `warnings`. Generation stores the proposal only and does not update task dates. The existing leader review endpoint applies due dates on approval and leaves them unchanged on rejection.

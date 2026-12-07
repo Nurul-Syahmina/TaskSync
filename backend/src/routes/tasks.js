@@ -127,36 +127,63 @@ router.post("/:id/allocate", asyncHandler(async (req, res) => {
   `, [req.user.id, userId, req.params.id]);
   if (!rows.length || rows[0].actor_role !== "leader") return res.status(403).json({ error: "Leader and team-member access required" });
   if (rows[0].parent_task_id) return res.status(400).json({ error: "Allocate the parent task; its subtasks stay with the same member" });
-  if (!["plan_approved", "allocation_proposed"].includes(rows[0].stage)) {
-    return res.status(409).json({ error: `Manual reassignment is only allowed before the allocation is approved (stage: ${rows[0].stage})` });
-  }
-
-  const [subtasks] = await db.execute(
-    "SELECT id, estimated_hours FROM tasks WHERE parent_task_id=?",
-    [req.params.id]
-  );
-  const taskIds = [Number(req.params.id), ...subtasks.map(t => Number(t.id))];
-  const [workloadRows] = await db.execute(`
-    SELECT COALESCE(SUM(al.allocated_hours),0) AS hours
-    FROM task_allocations al JOIN tasks t ON t.id=al.task_id
-    JOIN assignments a ON a.id=t.assignment_id
-    WHERE al.user_id=? AND a.team_id=? AND t.parent_task_id IS NULL AND t.id<>?
-  `, [userId, rows[0].team_id, req.params.id]);
-  const current = Number(workloadRows[0].hours || 0);
-  const subtaskHours = subtasks.reduce((sum, task) => sum + Number(task.estimated_hours || 0), 0);
-  const taskHours = Number(rows[0].estimated_hours) || subtaskHours;
-  const total = allocatedHours || taskHours;
-  const weeklyCapacityHours = Number(rows[0].weekly_capacity_hours);
-  const capacity = withCapacity(
-    [{ id: userId, weeklyHours: weeklyCapacityHours }],
-    new Date(),
-    rows[0].deadline || new Date()
-  )[0].capacity;
-  const projectedHours = current + total;
-  const warning = projectedHours > capacity;
   const conn = await db.getConnection();
+  let transactionStarted = false;
+  let current;
+  let total;
+  let weeklyCapacityHours;
+  let capacity;
+  let projectedHours;
+  let warning;
+  const reject = async (status, body) => {
+    await conn.rollback();
+    transactionStarted = false;
+    return res.status(status).json(body);
+  };
   try {
     await conn.beginTransaction();
+    transactionStarted = true;
+    const [lockedAssignments] = await conn.execute(`
+      SELECT a.id,a.stage,actor.role AS actor_role,member.user_id AS member_id
+      FROM assignments a
+      JOIN tasks t ON t.assignment_id=a.id
+      JOIN team_members actor ON actor.team_id=a.team_id AND actor.user_id=?
+      JOIN team_members member ON member.team_id=a.team_id AND member.user_id=?
+      WHERE a.id=? AND t.id=? FOR UPDATE
+    `, [req.user.id, userId, rows[0].assignment_id, req.params.id]);
+    if (!lockedAssignments.length || lockedAssignments[0].actor_role !== "leader") {
+      return await reject(403, { error: "Leader and team-member access required" });
+    }
+    if (!["plan_approved", "allocation_proposed"].includes(lockedAssignments[0].stage)) {
+      return await reject(409, {
+        error: `Manual reassignment is only allowed before the allocation is approved (stage: ${lockedAssignments[0].stage})`
+      });
+    }
+
+    const [subtasks] = await conn.execute(
+      "SELECT id, estimated_hours FROM tasks WHERE parent_task_id=?",
+      [req.params.id]
+    );
+    const taskIds = [Number(req.params.id), ...subtasks.map(t => Number(t.id))];
+    const [workloadRows] = await conn.execute(`
+      SELECT COALESCE(SUM(al.allocated_hours),0) AS hours
+      FROM task_allocations al JOIN tasks t ON t.id=al.task_id
+      JOIN assignments a ON a.id=t.assignment_id
+      WHERE al.user_id=? AND a.team_id=? AND t.parent_task_id IS NULL AND t.id<>?
+    `, [userId, rows[0].team_id, req.params.id]);
+    current = Number(workloadRows[0].hours || 0);
+    const subtaskHours = subtasks.reduce((sum, task) => sum + Number(task.estimated_hours || 0), 0);
+    const taskHours = Number(rows[0].estimated_hours) || subtaskHours;
+    total = allocatedHours || taskHours;
+    weeklyCapacityHours = Number(rows[0].weekly_capacity_hours);
+    capacity = withCapacity(
+      [{ id: userId, weeklyHours: weeklyCapacityHours }],
+      new Date(),
+      rows[0].deadline || new Date()
+    )[0].capacity;
+    projectedHours = current + total;
+    warning = projectedHours > capacity;
+
     for (const taskId of taskIds) {
       const [h] = await conn.execute("SELECT estimated_hours FROM tasks WHERE id=?", [taskId]);
       await conn.execute(`
@@ -169,7 +196,11 @@ router.post("/:id/allocate", asyncHandler(async (req, res) => {
     }
     await conn.execute("UPDATE assignments SET stage='allocation_proposed' WHERE id=?", [rows[0].assignment_id]);
     await conn.commit();
-  } catch (e) { await conn.rollback(); throw e; }
+    transactionStarted = false;
+  } catch (e) {
+    if (transactionStarted) await conn.rollback();
+    throw e;
+  }
   finally { conn.release(); }
   res.json({
     message: "Task and subtasks allocated",

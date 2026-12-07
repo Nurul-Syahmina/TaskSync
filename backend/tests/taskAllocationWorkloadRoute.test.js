@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const db = require("../src/config/db");
 const taskRoutes = require("../src/routes/tasks");
 
-async function callTaskRoute({ method, path, body, assignment, currentHours = 6, workloadRows }) {
+async function callTaskRoute({ method, path, body, assignment, currentHours = 6, workloadRows, stage = "allocation_proposed" }) {
   const originalExecute = db.execute;
   const originalGetConnection = db.getConnection;
   const reads = [];
@@ -17,7 +17,7 @@ async function callTaskRoute({ method, path, body, assignment, currentHours = 6,
         parent_task_id: null,
         estimated_hours: 5,
         assignment_id: 4,
-        stage: "allocation_proposed",
+        stage,
         team_id: 2,
         deadline: assignment.deadline,
         actor_role: "leader",
@@ -44,6 +44,16 @@ async function callTaskRoute({ method, path, body, assignment, currentHours = 6,
     beginTransaction: async () => writes.push("BEGIN"),
     execute: async (sql, values) => {
       writes.push({ sql, values });
+      if (/^\s*SELECT/i.test(sql)) reads.push({ sql, values });
+      if (sql.includes("FROM assignments a") && sql.includes("FOR UPDATE")) {
+        return [[{ id: 4, stage, actor_role: "leader", member_id: 8 }], []];
+      }
+      if (sql.includes("SELECT id, estimated_hours FROM tasks WHERE parent_task_id=?")) {
+        return [[{ id: 31, estimated_hours: 3 }, { id: 32, estimated_hours: 2 }], []];
+      }
+      if (sql.includes("COALESCE(SUM(al.allocated_hours),0) AS hours")) {
+        return [[{ hours: currentHours }], []];
+      }
       if (sql === "SELECT estimated_hours FROM tasks WHERE id=?") {
         const taskId = values[0];
         return [[{ estimated_hours: taskId === 31 ? 3 : 2 }], []];
@@ -139,6 +149,23 @@ test("manual allocation fallback uses the parent estimate instead of adding subt
 
   assert.equal(result.responseBody.allocation.allocatedHours, 5);
   assert.equal(result.responseBody.allocation.projectedHours, 5);
+});
+
+test("manual reassignment is rejected after approval under the assignment lock", async () => {
+  const result = await callTaskRoute({
+    method: "post",
+    path: "/:id/allocate",
+    body: { userId: 8, allocatedHours: 5 },
+    assignment: assignmentWithDeadline(14),
+    stage: "allocation_approved"
+  });
+
+  assert.equal(result.statusCode, 409);
+  const beginIndex = result.writes.indexOf("BEGIN");
+  const lockIndex = result.writes.findIndex((write) => typeof write === "object" && /FOR UPDATE/.test(write.sql));
+  assert.ok(lockIndex > beginIndex);
+  assert.ok(result.writes.includes("ROLLBACK"));
+  assert.equal(result.writes.some((write) => typeof write === "object" && write.sql.includes("INSERT INTO task_allocations")), false);
 });
 
 test("assignment workload is scoped to parent allocations in the requested assignment and uses deadline capacity", async () => {

@@ -15,6 +15,7 @@ async function requestAllocation(assignment, members = [{
   const writes = [];
   const reads = [];
   let getConnectionCalls = 0;
+  let stageSnapshot;
 
   db.execute = async (sql, values) => {
     reads.push({ sql, values });
@@ -36,16 +37,19 @@ async function requestAllocation(assignment, members = [{
   db.getConnection = async () => {
     getConnectionCalls += 1;
     return {
-      beginTransaction: async () => writes.push("BEGIN"),
+      beginTransaction: async () => { writes.push("BEGIN"); stageSnapshot = assignment.stage; },
       execute: async (sql, values) => {
         writes.push({ sql, values });
+        if (sql.includes("FROM assignments a JOIN team_members tm") && sql.includes("FOR UPDATE")) {
+          return [[{ id: assignment.id, stage: assignment.stage, role: assignment.role }], []];
+        }
         if (sql.startsWith("UPDATE assignments SET stage='allocation_proposed'")) {
           assignment.stage = "allocation_proposed";
         }
         return [{ insertId: writes.length, affectedRows: 1 }, []];
       },
       commit: async () => writes.push("COMMIT"),
-      rollback: async () => writes.push("ROLLBACK"),
+      rollback: async () => { writes.push("ROLLBACK"); assignment.stage = stageSnapshot; },
       release: () => writes.push("RELEASE")
     };
   };
@@ -132,6 +136,22 @@ test("future deadline permits allocation proposal creation", async () => {
   assert.ok(result.writes.some((write) => typeof write === "object" && write.sql.startsWith("DELETE al FROM task_allocations")));
   assert.ok(result.writes.some((write) => typeof write === "object" && write.sql.startsWith("UPDATE assignments SET stage='allocation_proposed'")));
   assert.equal(result.assignment.stage, "allocation_proposed");
+  const beginIndex = result.writes.indexOf("BEGIN");
+  const lockIndex = result.writes.findIndex((write) => typeof write === "object" && /FOR UPDATE/.test(write.sql));
+  const replaceIndex = result.writes.findIndex((write) => typeof write === "object" && write.sql.startsWith("DELETE al FROM task_allocations"));
+  assert.ok(lockIndex > beginIndex && replaceIndex > lockIndex);
+});
+
+test("regeneration after approval is rejected under a locked stage check without replacing allocations", async () => {
+  const assignment = makeAssignment(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000));
+  assignment.stage = "allocation_approved";
+  const result = await requestAllocation(assignment);
+
+  assert.equal(result.statusCode, 409);
+  assert.match(result.body.error, /cannot be regenerated after approval/i);
+  assert.ok(result.writes.includes("ROLLBACK"));
+  assert.equal(result.writes.some((write) => typeof write === "object" && write.sql.startsWith("DELETE al FROM task_allocations")), false);
+  assert.equal(assignment.stage, "allocation_approved");
 });
 
 test("all zero-capacity members cannot create an empty allocation proposal", async () => {

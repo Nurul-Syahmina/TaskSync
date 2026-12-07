@@ -79,6 +79,18 @@ function installDb({ assignment = assignmentFixture(), parents = [
       },
       execute: async (sql, values) => {
         writes.push({ kind: "query", sql, values });
+        if (sql.includes("FROM assignments a") && sql.includes("FOR UPDATE")) {
+          if (sql.includes("actor.role AS actor_role")) {
+            return [[{ id: assignment.id, stage: state.stage, actor_role: assignment.role, member_id: 8 }], []];
+          }
+          return [[{ id: assignment.id, stage: state.stage, role: assignment.role }], []];
+        }
+        if (sql.includes("FROM tasks WHERE assignment_id=?")) return [parents, []];
+        if (sql.includes("SELECT COUNT(*) AS n FROM task_allocations")) return [[{ n: assignedCount }], []];
+        if (sql.includes("SELECT id, estimated_hours FROM tasks WHERE parent_task_id=?")) {
+          return [[{ id: 24, estimated_hours: 2 }, { id: 26, estimated_hours: 1 }], []];
+        }
+        if (sql.includes("COALESCE(SUM(al.allocated_hours),0) AS hours")) return [[{ hours: 0 }], []];
         if (sql.startsWith("SELECT estimated_hours FROM tasks WHERE id=?")) {
           const id = Number(values[0]);
           return [[{ estimated_hours: id === 23 ? 4 : 2 }], []];
@@ -164,8 +176,12 @@ for (const stage of ["allocation_approved", "created"]) {
         params: { id: "23" }, body: { userId: 8, allocatedHours: 4 }
       });
       assert.equal(result.statusCode, 409);
-      assert.equal(dbMock.connectionCalls, 0);
-      assert.equal(dbMock.writes.length, 0);
+      assert.equal(dbMock.connectionCalls, 1);
+      assert.ok(dbMock.writes.some(({ sql = "" }) => sql.includes("FOR UPDATE")));
+      assert.ok(dbMock.writes.some(({ kind }) => kind === "rollback"));
+      assert.equal(dbMock.writes.some(({ sql = "" }) =>
+        sql.startsWith("INSERT INTO task_allocations") || sql.startsWith("UPDATE assignments")
+      ), false);
     } finally { dbMock.restore(); }
   });
 }
@@ -181,14 +197,18 @@ test("allocation approval rejects a normal team member", async () => {
   } finally { dbMock.restore(); }
 });
 
-test("allocation approval rejects an invalid assignment stage", async () => {
+test("allocation approval rejects an invalid assignment stage after locking inside the transaction", async () => {
   const dbMock = installDb({ assignment: assignmentFixture({ stage: "plan_approved" }) });
   try {
     const result = await callHandler(findHandler(allocationRoutes, "/assignments/:assignmentId/approve", "post"), {
       params: { assignmentId: "4" }
     });
     assert.equal(result.statusCode, 409);
-    assert.equal(dbMock.connectionCalls, 0);
+    assert.equal(dbMock.connectionCalls, 1);
+    const beginIndex = dbMock.writes.findIndex(({ kind }) => kind === "begin");
+    const lockIndex = dbMock.writes.findIndex(({ sql = "" }) => sql.includes("FOR UPDATE"));
+    assert.ok(lockIndex > beginIndex);
+    assert.ok(dbMock.writes.some(({ kind }) => kind === "rollback"));
   } finally { dbMock.restore(); }
 });
 
@@ -200,7 +220,9 @@ test("approval fails without writing if any parent task is unassigned", async ()
     });
     assert.equal(result.statusCode, 400);
     assert.match(result.responseBody.error, /every parent task must be assigned/i);
-    assert.equal(dbMock.connectionCalls, 0);
+    assert.equal(dbMock.connectionCalls, 1);
+    assert.ok(dbMock.writes.some(({ kind }) => kind === "rollback"));
+    assert.equal(dbMock.writes.some(({ sql = "" }) => sql.startsWith("UPDATE task_allocations")), false);
   } finally { dbMock.restore(); }
 });
 
@@ -217,6 +239,9 @@ test("successful approval marks allocations approved and advances assignment sta
     assert.ok(dbMock.writes.some(({ sql = "" }) => sql.startsWith("UPDATE task_allocations") && sql.includes("SET al.approved=1")));
     assert.ok(dbMock.writes.some(({ sql = "" }) => sql.startsWith("UPDATE assignments SET stage='allocation_approved'")));
     assert.ok(dbMock.writes.some(({ kind }) => kind === "commit"));
+    const beginIndex = dbMock.writes.findIndex(({ kind }) => kind === "begin");
+    const lockIndex = dbMock.writes.findIndex(({ sql = "" }) => sql.includes("FOR UPDATE"));
+    assert.ok(lockIndex > beginIndex);
   } finally { dbMock.restore(); }
 });
 
@@ -235,14 +260,108 @@ test("approval rolls back allocation approval if the assignment stage update fai
   } finally { dbMock.restore(); }
 });
 
-test("allocation regeneration is rejected after approval", async () => {
+test("allocation regeneration is rejected after approval under the assignment lock", async () => {
   const dbMock = installDb({ assignment: assignmentFixture({ stage: "allocation_approved" }) });
   try {
     const result = await callHandler(findHandler(allocationRoutes, "/assignments/:assignmentId/generate", "post"), {
       params: { assignmentId: "4" }
     });
     assert.equal(result.statusCode, 409);
-    assert.equal(dbMock.connectionCalls, 0);
-    assert.equal(dbMock.writes.length, 0);
+    assert.equal(dbMock.connectionCalls, 1);
+    assert.ok(dbMock.writes.some(({ sql = "" }) => sql.includes("FOR UPDATE")));
+    assert.ok(dbMock.writes.some(({ kind }) => kind === "rollback"));
+    assert.equal(dbMock.writes.some(({ sql = "" }) => sql.startsWith("DELETE al FROM task_allocations")), false);
   } finally { dbMock.restore(); }
+});
+
+test("a regeneration that started before approval cannot overwrite the approved state", async () => {
+  const originalExecute = db.execute;
+  const originalGetConnection = db.getConnection;
+  const state = {
+    stage: "allocation_proposed",
+    allocations: [{ taskId: 23, approved: false }]
+  };
+  const events = [];
+  let signalGenerateConnection;
+  const generateConnectionReady = new Promise((resolve) => { signalGenerateConnection = resolve; });
+  let releaseGenerateTransaction;
+  const generateTransactionGate = new Promise((resolve) => { releaseGenerateTransaction = resolve; });
+  let connectionCount = 0;
+  const parentRows = [{ id: 23, parent_task_id: null, code: "T1", title: "Research", estimated_hours: 2 }];
+  const memberRows = [{ id: 8, name: "Mina", weeklyHours: 10, availability_set_at: new Date() }];
+  const deadline = new Date(Date.now() + 7 * 86400000);
+
+  db.execute = async (sql) => {
+    if (sql.includes("FROM assignments a JOIN team_members tm")) {
+      return [[{ id: 4, team_id: 2, stage: state.stage, deadline, start_date: null, role: "leader" }], []];
+    }
+    if (sql.includes("FROM team_members tm JOIN users")) return [memberRows, []];
+    if (sql.includes("FROM tasks WHERE assignment_id=?")) return [parentRows, []];
+    throw new Error(`Unexpected concurrent test query: ${sql}`);
+  };
+
+  db.getConnection = async () => {
+    connectionCount += 1;
+    const kind = connectionCount === 1 ? "generate" : "approve";
+    if (kind === "generate") signalGenerateConnection();
+    return {
+      beginTransaction: async () => {
+        events.push(`${kind}:begin`);
+        if (kind === "generate") await generateTransactionGate;
+      },
+      execute: async (sql, values) => {
+        events.push({ kind, sql, values });
+        if (sql.includes("FROM assignments a JOIN team_members tm") && sql.includes("FOR UPDATE")) {
+          return [[{ id: 4, stage: state.stage, role: "leader" }], []];
+        }
+        if (sql.includes("FROM tasks WHERE assignment_id=?")) return [parentRows, []];
+        if (sql.includes("SELECT COUNT(*) AS n FROM task_allocations")) return [[{ n: state.allocations.length }], []];
+        if (sql.startsWith("DELETE al FROM task_allocations")) state.allocations = [];
+        if (sql.startsWith("INSERT INTO task_allocations")) state.allocations.push({ taskId: values[0], approved: false });
+        if (sql.startsWith("UPDATE task_allocations")) state.allocations = state.allocations.map((item) => ({ ...item, approved: true }));
+        if (sql.startsWith("UPDATE assignments SET stage='allocation_proposed'")) state.stage = "allocation_proposed";
+        if (sql.startsWith("UPDATE assignments SET stage='allocation_approved'")) state.stage = "allocation_approved";
+        return [{ affectedRows: 1 }, []];
+      },
+      commit: async () => events.push(`${kind}:commit`),
+      rollback: async () => events.push(`${kind}:rollback`),
+      release: () => events.push(`${kind}:release`)
+    };
+  };
+
+  function startRequest(handler, body = {}) {
+    const response = { statusCode: 200, body: undefined, error: undefined };
+    const req = { params: { assignmentId: "4" }, body, user: { id: 7 } };
+    const res = {
+      status(code) { response.statusCode = code; return this; },
+      json(value) { response.body = value; return this; }
+    };
+    response.promise = handler(req, res, (error) => { response.error = error; });
+    return response;
+  }
+
+  try {
+    const generate = findHandler(allocationRoutes, "/assignments/:assignmentId/generate", "post");
+    const approve = findHandler(allocationRoutes, "/assignments/:assignmentId/approve", "post");
+    const generationResponse = startRequest(generate);
+    await generateConnectionReady;
+
+    const approvalResponse = startRequest(approve);
+    await approvalResponse.promise;
+    assert.equal(approvalResponse.statusCode, 200);
+    assert.equal(state.stage, "allocation_approved");
+    assert.ok(state.allocations.every((item) => item.approved));
+
+    releaseGenerateTransaction();
+    await generationResponse.promise;
+    assert.equal(generationResponse.statusCode, 409);
+    assert.match(generationResponse.body.error, /cannot be regenerated after approval/i);
+    assert.equal(state.stage, "allocation_approved");
+    assert.ok(state.allocations.every((item) => item.approved));
+    assert.ok(events.some((event) => typeof event === "object" && event.sql.includes("FOR UPDATE")));
+    assert.equal(events.some((event) => typeof event === "object" && event.sql.startsWith("DELETE al FROM task_allocations")), false);
+  } finally {
+    db.execute = originalExecute;
+    db.getConnection = originalGetConnection;
+  }
 });
