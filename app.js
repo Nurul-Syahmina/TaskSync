@@ -1,4 +1,6 @@
 
+let pendingAssignmentUpload = null;
+
 function navigateTo(screenId) {
     const nextScreen = document.getElementById(screenId);
     if (!nextScreen || !nextScreen.classList.contains("screen")) {
@@ -541,8 +543,27 @@ if (document.readyState === "loading") {
     void initializeTaskSyncSession();
 }
 
-function openAssignment() {
-    navigateTo("assignmentScreen");
+async function openAssignment() {
+    const teamId = TaskSyncAuth?.team?.id;
+    if (!TaskSyncAuth?.isAuthenticated || teamId == null) {
+        navigateTo("welcomeScreen");
+        return;
+    }
+    try {
+        const result = await TaskSyncAPI.get(`/assignments/team/${encodeURIComponent(teamId)}`);
+        const assignments = Array.isArray(result?.assignments) ? result.assignments : [];
+        if (assignments.length === 1) {
+            await viewAssignmentDetails(assignments[0].id);
+            return;
+        }
+        navigateTo("uploadScreen");
+        renderSavedAssignments(assignments);
+        setAssignmentUploadStatus(assignments.length ? "Choose an assignment to view its saved details." : "Create an assignment to get started.");
+    } catch (error) {
+        navigateTo("uploadScreen");
+        setAssignmentUploadStatus(error.message || "Could not load team assignments.", true);
+        await loadTeamAssignments();
+    }
 }
 
 function backFromAssignment() {
@@ -555,6 +576,7 @@ function showComingSoon(feature) {
 
 function openUploadScreen() {
     navigateTo("uploadScreen");
+    void loadTeamAssignments();
 }
 
 function backToDashboard() {
@@ -579,6 +601,15 @@ function showFileName() {
     if (!isPdfFile(file)) {
         input.value = "";
         fileName.textContent = "Please choose a PDF file.";
+        fileName.classList.add("file-name-error");
+        continueButton.disabled = true;
+        removeButton.classList.add("hidden");
+        return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+        input.value = "";
+        fileName.textContent = "PDF files must be 10 MB or smaller.";
         fileName.classList.add("file-name-error");
         continueButton.disabled = true;
         removeButton.classList.add("hidden");
@@ -621,10 +652,12 @@ function handleUploadDrop(event) {
     const input = document.getElementById("assignmentFile");
 
     if (!file) return;
-    if (!isPdfFile(file)) {
+    if (!isPdfFile(file) || file.size > 10 * 1024 * 1024) {
         input.value = "";
         const fileName = document.getElementById("fileName");
-        fileName.textContent = "Please drop a PDF file.";
+        fileName.textContent = file.size > 10 * 1024 * 1024
+            ? "PDF files must be 10 MB or smaller."
+            : "Please drop a PDF file.";
         fileName.classList.remove("file-name-selected");
         fileName.classList.add("file-name-error");
         document.getElementById("continueAssignmentButton").disabled = true;
@@ -643,22 +676,198 @@ function handleUploadDrop(event) {
     showFileName();
 }
 
-function uploadAssignment() {
+function setAssignmentUploadStatus(message, isError = false) {
+    const status = document.getElementById("assignmentUploadStatus");
+    if (!status) return;
+    status.textContent = message;
+    status.classList.toggle("is-error", isError);
+    status.classList.toggle("is-success", Boolean(message) && !isError);
+}
+
+function renderSavedAssignments(assignments) {
+    const list = document.getElementById("savedAssignmentsList");
+    if (!list) return;
+    if (!assignments.length) {
+        list.innerHTML = '<p class="saved-assignments-state">No assignments have been created for this team yet.</p>';
+        return;
+    }
+    list.innerHTML = assignments.map(assignment => {
+        const id = Number(assignment.id);
+        const title = escapeGroupText(assignment.title || `Assignment ${id}`);
+        const stage = escapeGroupText(assignment.stage || "created");
+        const deadline = assignment.deadline ? ` · Due ${escapeGroupText(String(assignment.deadline).slice(0, 10))}` : "";
+        return `<button class="saved-assignment-item" type="button" onclick="viewAssignmentDetails(${id})">
+            <span><strong>${title}</strong><small>${stage}${deadline}</small></span><span aria-hidden="true">View →</span>
+        </button>`;
+    }).join("");
+}
+
+async function loadTeamAssignments() {
+    const list = document.getElementById("savedAssignmentsList");
+    const teamId = TaskSyncAuth?.team?.id;
+    if (!list) return;
+    if (!TaskSyncAuth?.isAuthenticated || teamId == null) {
+        list.innerHTML = '<p class="saved-assignments-state">Sign in to view team assignments.</p>';
+        return;
+    }
+    list.innerHTML = '<p class="saved-assignments-state">Loading saved assignments…</p>';
+    try {
+        const result = await TaskSyncAPI.get(`/assignments/team/${encodeURIComponent(teamId)}`);
+        renderSavedAssignments(Array.isArray(result?.assignments) ? result.assignments : []);
+    } catch (error) {
+        list.innerHTML = `<p class="saved-assignments-state is-error">${escapeGroupText(error.message || "Could not load team assignments.")}</p>`;
+    }
+}
+
+function formatAssignmentDeadline(value) {
+    if (!value) return "To be confirmed";
+    const dateOnly = String(value).slice(0, 10);
+    const date = new Date(`${dateOnly}T00:00:00`);
+    return Number.isNaN(date.getTime()) ? "To be confirmed" : new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(date);
+}
+
+function renderAssignmentDetails(detail) {
+    const assignment = detail?.assignment;
+    if (!assignment) throw new Error("The server did not return assignment details.");
+    document.getElementById("assignmentTitleDisplay").textContent = assignment.title || "Untitled assignment";
+    document.getElementById("assignmentDeadlineDisplay").textContent = formatAssignmentDeadline(assignment.deadline);
+
+    const tasks = Array.isArray(detail.tasks) ? detail.tasks : [];
+    const parents = tasks.filter(task => task.parent_task_id == null);
+    const subtasksByParent = new Map();
+    tasks.filter(task => task.parent_task_id != null).forEach(task => {
+        const key = String(task.parent_task_id);
+        if (!subtasksByParent.has(key)) subtasksByParent.set(key, []);
+        subtasksByParent.get(key).push(task);
+    });
+    const dependencyNames = new Map(parents.map(task => [String(task.id), []]));
+    const taskTitles = new Map(parents.map(task => [String(task.id), task.title]));
+    (Array.isArray(detail.dependencies) ? detail.dependencies : []).forEach(link => {
+        dependencyNames.get(String(link.task_id))?.push(taskTitles.get(String(link.depends_on_task_id)) || `Task ${link.depends_on_task_id}`);
+    });
+
+    const taskGrid = document.getElementById("assignmentTaskGrid");
+    const effort = parents.reduce((total, task) => total + (Number(task.estimated_hours) || 0), 0);
+    document.getElementById("assignmentEffortDisplay").textContent = parents.length ? `${effort.toFixed(2).replace(/\.00$/, "")} Hours` : "Not generated";
+    document.getElementById("assignmentPlanStatus").textContent = assignment.stage === "plan_generated" || assignment.stage === "plan_approved"
+        ? "Saved plan"
+        : "No saved plan";
+
+    if (!parents.length) {
+        taskGrid.innerHTML = '<p class="assignment-data-state">No saved task plan is available for this assignment yet.</p>';
+    } else {
+        taskGrid.innerHTML = parents.map((task, index) => {
+            const children = subtasksByParent.get(String(task.id)) || [];
+            const subtaskList = children.length
+                ? `<ul>${children.map(child => `<li>${escapeGroupText(child.title)} — ${Number(child.estimated_hours) || 0} hours</li>`).join("")}</ul>`
+                : "";
+            const deps = dependencyNames.get(String(task.id)) || [];
+            return `<article class="assignment-task">
+                <div class="task-heading"><h3>${String(index + 1).padStart(2, "0")}. ${escapeGroupText(task.title)}</h3><span>${Number(task.estimated_hours) || 0} hours</span></div>
+                ${subtaskList}<small>Dependency: ${escapeGroupText(deps.join(", ") || "None")}</small>
+            </article>`;
+        }).join("");
+    }
+
+    const criteria = Array.isArray(assignment.grading_criteria) ? assignment.grading_criteria : [];
+    const criteriaList = document.getElementById("assignmentCriteriaList");
+    criteriaList.innerHTML = criteria.length
+        ? criteria.map(item => `<div class="criteria-item"><span>${escapeGroupText(item.name)}</span><strong>${item.weight == null ? "Weight not specified" : `${escapeGroupText(item.weight)}%`}</strong></div>`).join("")
+        : '<p class="assignment-data-state">No grading criteria have been saved for this assignment.</p>';
+
+    const requirements = Array.isArray(assignment.requirements) ? assignment.requirements : [];
+    const requirementsList = document.getElementById("assignmentRequirementsList");
+    requirementsList.innerHTML = requirements.length
+        ? `<ul>${requirements.map(item => `<li>${escapeGroupText(item)}</li>`).join("")}</ul>`
+        : '<p class="assignment-data-state">No requirements have been saved for this assignment.</p>';
+
+    navigateTo("assignmentScreen");
+}
+
+async function viewAssignmentDetails(assignmentId) {
+    const numericId = Number(assignmentId);
+    if (!Number.isSafeInteger(numericId) || numericId <= 0) {
+        setAssignmentUploadStatus("The assignment ID is invalid.", true);
+        return;
+    }
+    setAssignmentUploadStatus("Loading assignment details…");
+    try {
+        const detail = await TaskSyncAPI.get(`/assignments/${numericId}`);
+        renderAssignmentDetails(detail);
+        setAssignmentUploadStatus("");
+    } catch (error) {
+        setAssignmentUploadStatus(error.message || "Could not load assignment details.", true);
+    }
+}
+
+async function uploadAssignment() {
     const file = document.getElementById("assignmentFile").files[0];
+    const titleInput = document.getElementById("newAssignmentTitle");
+    const title = titleInput?.value?.trim() || "";
+    const deadline = document.getElementById("newAssignmentDeadline")?.value || "";
+    const button = document.getElementById("continueAssignmentButton");
+    const team = TaskSyncAuth?.team;
 
-    if (!file) {
-        alert("Please select an assignment PDF first.");
+    if (!TaskSyncAuth?.isAuthenticated || !team?.id) {
+        setAssignmentUploadStatus("Sign in to a team before creating an assignment.", true);
+        return;
+    }
+    if (!TaskSyncAuth.isLeader) {
+        setAssignmentUploadStatus("Only the team leader can create an assignment and upload its PDF.", true);
+        return;
+    }
+    if (title.length < 2 || title.length > 180) {
+        setAssignmentUploadStatus("Enter an assignment title between 2 and 180 characters.", true);
+        titleInput?.focus();
+        return;
+    }
+    if (!file || !isPdfFile(file)) {
+        setAssignmentUploadStatus("Choose a PDF file before continuing.", true);
+        return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+        setAssignmentUploadStatus("PDF files must be 10 MB or smaller.", true);
         return;
     }
 
-    if (!isPdfFile(file)) {
-        alert("Please select a valid PDF file.");
-        return;
+    if (button) button.disabled = true;
+    try {
+        if (!pendingAssignmentUpload) {
+            setAssignmentUploadStatus("Creating assignment…");
+            const body = { teamId: Number(team.id), title, pdfName: file.name };
+            if (deadline) body.deadline = deadline;
+            const created = await TaskSyncAPI.post("/assignments", body);
+            const saved = created?.assignment;
+            if (!saved || !Number.isSafeInteger(Number(saved.id)) || Number(saved.id) <= 0) {
+                throw new Error("The server did not return the saved assignment ID.");
+            }
+            pendingAssignmentUpload = { id: Number(saved.id), assignment: saved };
+        }
+
+        setAssignmentUploadStatus(`Uploading PDF to assignment ${pendingAssignmentUpload.id}…`);
+        const formData = new FormData();
+        formData.append("pdf", file, file.name);
+        const uploaded = await TaskSyncAPI.post(`/assignments/${pendingAssignmentUpload.id}/pdf`, formData);
+        const uploadedId = Number(uploaded?.assignment?.id);
+        if (uploadedId !== pendingAssignmentUpload.id) {
+            throw new Error("The server response did not match the assignment being uploaded.");
+        }
+
+        const assignmentId = pendingAssignmentUpload.id;
+        pendingAssignmentUpload = null;
+        setAssignmentUploadStatus(`PDF uploaded successfully (${Number(uploaded.assignment.extractedTextLength) || 0} characters of text extracted).`);
+        await loadTeamAssignments();
+        try {
+            const detail = await TaskSyncAPI.get(`/assignments/${assignmentId}`);
+            renderAssignmentDetails(detail);
+        } catch (detailError) {
+            setAssignmentUploadStatus(`PDF uploaded successfully, but assignment details could not be refreshed: ${detailError.message || "request failed"}`, true);
+        }
+    } catch (error) {
+        setAssignmentUploadStatus(error.message || "Assignment upload failed. Please try again.", true);
+    } finally {
+        if (button) button.disabled = !document.getElementById("assignmentFile").files[0];
     }
-
-    localStorage.setItem("taskSyncAssignmentName", file.name);
-
-    alert("PDF selected successfully! AI Analysis screen will be developed next.");
 }
 
 function approveAssignmentPlan() {

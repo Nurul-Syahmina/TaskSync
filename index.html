@@ -399,8 +399,16 @@
 
         <h2>Upload Assignment</h2>
         <p class="upload-description">
-            Upload your assignment brief in PDF format. TaskSync will analyse the requirements and grading criteria.
+            Create an assignment and upload its PDF brief. TaskSync will securely save it for your group.
         </p>
+
+        <div class="assignment-upload-fields">
+            <label for="newAssignmentTitle">Assignment title</label>
+            <input id="newAssignmentTitle" type="text" maxlength="180" placeholder="e.g. Ethics Case Study" required>
+            <label for="newAssignmentDeadline">Deadline <span>(optional)</span></label>
+            <input id="newAssignmentDeadline" type="date">
+            <p class="assignment-upload-hint">Only a team leader can create an assignment or upload its PDF.</p>
+        </div>
 
         <div class="upload-area" id="assignmentDropzone"
             ondragover="handleUploadDragOver(event)"
@@ -424,8 +432,16 @@
 
         <button id="continueAssignmentButton" class="primary-btn full-btn upload-continue-btn"
             type="button" onclick="uploadAssignment()" disabled>
-            Continue to AI Analysis <span aria-hidden="true">→</span>
+            Create Assignment &amp; Upload PDF <span aria-hidden="true">→</span>
         </button>
+        <p id="assignmentUploadStatus" class="assignment-upload-status" role="status" aria-live="polite"></p>
+
+        <div class="saved-assignments-section">
+            <h3>Saved team assignments</h3>
+            <div id="savedAssignmentsList" class="saved-assignments-list" aria-live="polite">
+                <p class="saved-assignments-state">Open this screen to load your team's assignments.</p>
+            </div>
+        </div>
 
     </div>
 
@@ -451,25 +467,30 @@
         <div class="assignment-info">
             <div>
                 <span>Assignment</span>
-                <strong>Group Project</strong>
+                <strong id="assignmentTitleDisplay">No assignment selected</strong>
             </div>
             <div>
                 <span>Final Deadline</span>
-                <strong>To be confirmed</strong>
+                <strong id="assignmentDeadlineDisplay">To be confirmed</strong>
             </div>
             <div>
                 <span>Total Estimated Effort</span>
-                <strong>19 Hours</strong>
+                <strong id="assignmentEffortDisplay">Not generated</strong>
             </div>
+        </div>
+
+        <div class="criteria-card assignment-requirements-card">
+            <h3>Assignment requirements</h3>
+            <div id="assignmentRequirementsList"><p class="assignment-data-state">Select a saved assignment to view its details.</p></div>
         </div>
 
         <div class="assignment-task-area">
             <div class="section-heading">
                 <h3>Generated Task Plan</h3>
-                <span class="demo-status">Sample AI Breakdown</span>
+                <span id="assignmentPlanStatus" class="demo-status">No saved plan</span>
             </div>
 
-            <div class="assignment-task-grid">
+            <div id="assignmentTaskGrid" class="assignment-task-grid">
 
         <div class="assignment-task">
             <div class="task-heading">
@@ -529,6 +550,7 @@
         <div class="criteria-card">
             <h3>Grading Criteria</h3>
             <p>Review the grading requirements extracted from the assignment brief.</p>
+            <div id="assignmentCriteriaList">
             <div class="criteria-item">
                 <span>Project Research</span>
                 <strong>To be confirmed</strong>
@@ -544,6 +566,7 @@
             <div class="criteria-item">
                 <span>Testing and Documentation</span>
                 <strong>To be confirmed</strong>
+            </div>
             </div>
         </div>
 

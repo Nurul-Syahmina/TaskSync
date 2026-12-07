@@ -3544,6 +3544,153 @@ footer {
     box-shadow: none;
 }
 
+#uploadScreen .assignment-upload-fields {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 7px;
+    margin: 0 0 15px;
+}
+
+#uploadScreen .assignment-upload-fields label {
+    color: #493091;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+#uploadScreen .assignment-upload-fields label span,
+#uploadScreen .assignment-upload-hint {
+    color: #827C8F;
+    font-weight: 400;
+}
+
+#uploadScreen .assignment-upload-fields input {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    margin: 0 0 5px;
+    padding: 9px 11px;
+    border: 1px solid #D9D0EF;
+    border-radius: 9px;
+    background: #FFF;
+    color: #302A40;
+    font: inherit;
+}
+
+#uploadScreen .assignment-upload-fields input:focus-visible {
+    outline: 3px solid rgba(99, 56, 215, .2);
+    border-color: #8C6CE1;
+}
+
+#uploadScreen .assignment-upload-hint,
+#uploadScreen .assignment-upload-status,
+#uploadScreen .saved-assignments-state,
+#assignmentScreen .assignment-data-state {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+#uploadScreen .assignment-upload-status {
+    min-height: 18px;
+    margin-top: 10px;
+    color: #493091;
+}
+
+#uploadScreen .assignment-upload-status.is-error,
+#uploadScreen .saved-assignments-state.is-error {
+    color: #A33434;
+}
+
+#uploadScreen .assignment-upload-status.is-success {
+    color: #287044;
+}
+
+#uploadScreen .saved-assignments-section {
+    margin-top: 22px;
+    padding-top: 17px;
+    border-top: 1px solid #EEE9FA;
+}
+
+#uploadScreen .saved-assignments-section h3 {
+    margin: 0 0 10px;
+    color: #493091;
+    font-size: 14px;
+}
+
+#uploadScreen .saved-assignments-list {
+    display: grid;
+    gap: 8px;
+}
+
+#uploadScreen .saved-assignment-item {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 12px;
+    border: 1px solid #EEE9FA;
+    border-radius: 9px;
+    background: #FAF8FF;
+    color: #493091;
+    text-align: left;
+    cursor: pointer;
+}
+
+#uploadScreen .saved-assignment-item span:first-child {
+    display: grid;
+    min-width: 0;
+    gap: 3px;
+}
+
+#uploadScreen .saved-assignment-item strong,
+#uploadScreen .saved-assignment-item small {
+    overflow-wrap: anywhere;
+}
+
+#uploadScreen .saved-assignment-item small {
+    color: #77718B;
+    font-size: 11px;
+}
+
+#assignmentScreen .assignment-data-state {
+    color: #77718B;
+}
+
+#assignmentScreen #assignmentRequirementsList ul {
+    margin: 0;
+    padding-left: 20px;
+    color: #493091;
+    line-height: 1.6;
+}
+
+html[data-theme="dark"] #uploadScreen .assignment-upload-fields label,
+html[data-theme="dark"] #uploadScreen .saved-assignments-section h3,
+html[data-theme="dark"] #uploadScreen .assignment-upload-status,
+html[data-theme="dark"] #assignmentScreen #assignmentRequirementsList ul {
+    color: var(--body-text);
+}
+
+html[data-theme="dark"] #uploadScreen .assignment-upload-fields input,
+html[data-theme="dark"] #uploadScreen .saved-assignment-item {
+    background: var(--secondary-background);
+    border-color: var(--border-color);
+    color: var(--body-text);
+}
+
+html[data-theme="dark"] #uploadScreen .saved-assignment-item small,
+html[data-theme="dark"] #uploadScreen .assignment-upload-hint,
+html[data-theme="dark"] #uploadScreen .saved-assignments-state,
+html[data-theme="dark"] #assignmentScreen .assignment-data-state {
+    color: #C4BED6;
+}
+
+html[data-theme="dark"] #uploadScreen .saved-assignments-section {
+    border-color: var(--border-color);
+}
+
 @media (max-width: 760px) {
     #uploadScreen.screen:not(.hidden) {
         height: auto;
