@@ -4208,6 +4208,51 @@ footer {
     }
 }
 
+#allocationScreen .allocation-review-controls {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+#allocationScreen .allocation-review-controls label {
+    color: #6F687C;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+#allocationScreen .allocation-review-controls input[type="date"] {
+    width: 142px;
+    min-height: 32px;
+    padding: 5px 8px;
+    border: 1px solid #DDD5EE;
+    border-radius: 8px;
+    color: #302A40;
+    background: #fff;
+    font: inherit;
+    font-size: 10px;
+}
+
+#allocationScreen .allocation-empty-state {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 12px;
+    border: 1px dashed #D8CFF0;
+    border-radius: 10px;
+    color: #706982;
+    background: #FBFAFF;
+    font-size: 11px;
+    line-height: 1.45;
+}
+
+@media (max-width: 760px) {
+    #allocationScreen .allocation-review-controls {
+        justify-content: flex-start;
+        margin-top: 8px;
+    }
+}
+
 /* Compact, wider assignment plan editor */
 #planReviewScreen.screen:not(.hidden) {
     display: flex;
@@ -4699,6 +4744,12 @@ footer {
 
 #dashboardScreen .dashboard-top {
     min-height: 28px;
+}
+
+#dashboardScreen .dashboard-top .back-btn {
+    flex-shrink: 0;
+    margin: 0;
+    padding: 8px 12px;
 }
 
 #dashboardScreen .welcome-card {

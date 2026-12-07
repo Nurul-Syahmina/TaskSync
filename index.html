@@ -47,9 +47,7 @@
 
             <!-- Create Group -->
             <div id="createForm" class="form-card screen hidden">
-                <button class="back-btn" onclick="showForm('home')">
-    ← Back
-</button>
+                <button class="back-btn" type="button" onclick="showForm('home')">Back</button>
                 <h2>Create Your Group</h2>
                 <p>Start a new workspace for your assignment.</p>
 
@@ -70,7 +68,7 @@
 
             <!-- Join Group -->
             <div id="joinForm" class="form-card screen hidden">
-                <button class="back-btn" onclick="showForm('home')">← Back</button>
+                <button class="back-btn" type="button" onclick="showForm('home')">Back</button>
 
                 <aside class="join-intro-panel">
                     <span class="join-icon" aria-hidden="true">↗</span>
@@ -95,7 +93,7 @@
                     <input type="text" id="groupCode" placeholder="e.g. TS1234" autocomplete="off" maxlength="6" aria-describedby="joinCodeHelp">
                     <small id="joinCodeHelp">Invitation codes start with TS.</small>
 
-                    <button class="primary-btn full-btn" onclick="joinGroup()">Join Group <span aria-hidden="true">→</span></button>
+                    <button class="primary-btn full-btn" onclick="joinGroup()">Join Group</button>
                 </div>
             </div>
 
@@ -106,7 +104,7 @@
 
             <!-- Weekly Availability -->
             <div id="availabilityForm" class="form-card screen hidden">
-                <button class="back-btn availability-back" onclick="backToJoinSuccess()">← Back</button>
+                <button class="back-btn availability-back" type="button" onclick="backToJoinSuccess()">Back</button>
 
                 <aside class="availability-guide">
                     <span class="availability-guide-icon" aria-hidden="true">◷</span>
@@ -175,7 +173,7 @@
                     <small id="availabilityHoursHelp" class="availability-hours-help">Enter a number from 1 to 168.</small>
 
                     <button class="primary-btn full-btn availability-submit" onclick="submitAvailability()">
-                        Submit Availability <span aria-hidden="true">→</span>
+                        Submit Availability
                     </button>
                 </div>
 
@@ -195,6 +193,7 @@
 <div class="dashboard-panel">
 
     <div class="dashboard-top">
+        <button class="back-btn" type="button" onclick="showForm('home')">Back</button>
         <h3>TaskSync</h3>
         <span class="workspace-tag">GROUP WORKSPACE</span>
     </div>
@@ -276,9 +275,7 @@
 
     <div class="upload-card upload-card-modern">
         <div class="upload-screen-topline">
-            <button class="back-btn" type="button" onclick="backToDashboard()">
-                ← Back to Dashboard
-            </button>
+            <button class="back-btn" type="button" onclick="backToDashboard()">Back</button>
             <span class="tag">ASSIGNMENT SETUP</span>
         </div>
 
@@ -324,9 +321,7 @@
     <div class="assignment-container assignment-dashboard">
 
         <div class="assignment-top">
-            <button class="back-btn" onclick="backFromAssignment()">
-                ← Back to Dashboard
-            </button>
+            <button class="back-btn" type="button" onclick="backFromAssignment()">Back</button>
             <span class="assignment-tag">ASSIGNMENT MANAGEMENT</span>
         </div>
 
@@ -459,9 +454,7 @@
 
     <div class="upload-card plan-review-card">
 
-        <button class="back-btn" onclick="backToAssignment()">
-            ← Back to Assignment Breakdown
-        </button>
+        <button class="back-btn" type="button" onclick="backToAssignment()">Back</button>
 
         <span class="tag">PLAN REVIEW</span>
 
@@ -556,9 +549,7 @@
 
     <div class="upload-card group-members-container">
 
-        <button class="back-btn" onclick="backToDashboard()">
-            ← Back to Dashboard
-        </button>
+        <button class="back-btn" type="button" onclick="backToDashboard()">Back</button>
 
         <span class="tag">GROUP WORKSPACE</span>
 
@@ -628,9 +619,7 @@
 
     <div class="upload-card availability-card">
 
-        <button class="back-btn" type="button" onclick="backToAllocation()">
-            ← Back to Task Allocation
-        </button>
+        <button class="back-btn" type="button" onclick="backToAllocation()">Back</button>
 
         <span class="tag">MEMBER AVAILABILITY</span>
 
@@ -673,7 +662,7 @@
 <section id="allocationScreen" class="upload-screen screen hidden">
     <div class="upload-card allocation-card">
         <div class="allocation-topline">
-            <button class="back-btn" type="button" onclick="backToDashboard()">← Back to Dashboard</button>
+            <button class="back-btn" type="button" onclick="backToDashboard()">Back</button>
             <span class="tag">TASK ALLOCATION</span>
         </div>
 
@@ -688,9 +677,13 @@
             <div class="allocation-section-heading">
                 <div>
                     <h3 id="allocationAvailabilityTitle">Member Availability</h3>
-                    <p id="allocationDeadlineNote">Estimated capacity through the assignment deadline</p>
+                    <p id="allocationDeadlineNote">Set a deadline to calculate each member's capacity</p>
                 </div>
-                <span id="allocationAvailabilitySummary" class="allocation-summary-badge">Loading members…</span>
+                <div class="allocation-review-controls">
+                    <label for="allocationDeadline">Assignment deadline</label>
+                    <input id="allocationDeadline" type="date" onchange="updateAllocationDeadline(this.value)">
+                    <span id="allocationAvailabilitySummary" class="allocation-summary-badge">Loading members…</span>
+                </div>
             </div>
             <div id="memberAvailabilityGrid" class="member-availability-grid" aria-live="polite"></div>
         </section>
@@ -729,7 +722,7 @@
 
     <div class="upload-card schedule-card">
         <div class="schedule-topline">
-            <button class="back-btn" type="button" onclick="backFromSchedule()">← Back to Dashboard</button>
+            <button class="back-btn" type="button" onclick="backFromSchedule()">Back</button>
             <span class="tag">PROJECT SCHEDULE</span>
         </div>
 
@@ -742,7 +735,7 @@
             <h3>Project Information</h3>
             <div class="schedule-info-grid">
                 <p><span>Assignment</span><strong>Group Project</strong></p>
-                <p><span>Final Deadline</span><strong>To be confirmed</strong></p>
+                <p><span>Final Deadline</span><strong id="scheduleDeadline">To be confirmed</strong></p>
                 <p><span>Schedule Type</span><strong id="scheduleType">Baseline Schedule</strong></p>
             </div>
         </div>
@@ -814,7 +807,7 @@
 <!-- RE-PLANNING PROPOSAL SCREEN -->
 <section id="replanningScreen" class="upload-screen screen hidden" aria-labelledby="replanningTitle">
     <div class="upload-card replanning-card">
-        <button class="back-btn" type="button" onclick="backToSchedule()">← Back to Project Schedule</button>
+        <button class="back-btn" type="button" onclick="backToSchedule()">Back</button>
         <span class="tag">RE-PLANNING PROPOSAL</span>
         <h2 id="replanningTitle">Re-planning Proposal</h2>
         <p class="replanning-intro">Review the proposed schedule changes caused by the reported delay.</p>
@@ -900,7 +893,7 @@
 
         <div class="approved-schedule-footer">
             <p>Changes are based on the submitted delay report and sample schedule data.</p>
-            <button class="primary-btn" type="button" onclick="backToSchedule()">View Project Schedule <span aria-hidden="true">→</span></button>
+            <button class="back-btn" type="button" onclick="backToSchedule()">Back</button>
         </div>
     </div>
 </section>
@@ -910,9 +903,7 @@
 
     <div class="upload-card delay-card">
         <div class="delay-topline">
-            <button class="back-btn" type="button" onclick="backToSchedule()">
-                <span aria-hidden="true">←</span> Project Schedule
-            </button>
+            <button class="back-btn" type="button" onclick="backToSchedule()">Back</button>
             <span class="delay-label"><span class="delay-label-dot"></span> REPORT DELAY</span>
         </div>
 

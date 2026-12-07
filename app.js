@@ -57,11 +57,23 @@ function createGroup() {
     };
 
     localStorage.setItem("taskSyncGroup", JSON.stringify(group));
+    localStorage.setItem("taskSyncMembers", JSON.stringify([{
+        id: `leader-${code}`,
+        name: leaderName,
+        role: "Leader",
+        groupCode: code,
+        days: [],
+        hoursPerWeek: null
+    }]));
+    localStorage.removeItem("taskSyncAvailability");
+    localStorage.removeItem("taskSyncMember3Availability");
+    localStorage.removeItem("weeklyAvailability");
 
     const result = document.getElementById("result");
     result.classList.remove("join-success-result");
 
     result.innerHTML = `
+        <button class="back-btn" type="button" onclick="showForm('create')">Back</button>
         <h3>Group Created Successfully!</h3>
         <p>Your group name: <strong>${groupName}</strong></p>
         <p>Share this invitation code with your members:</p>
@@ -89,11 +101,16 @@ function joinGroup() {
     }
 
     localStorage.setItem("taskSyncMember", memberName);
+    upsertTaskSyncMember(memberName, {
+        role: memberName === savedGroup.leader ? "Leader" : "Member",
+        groupCode: savedGroup.code
+    });
 
     const result = document.getElementById("result");
     result.classList.add("join-success-result");
 
     result.innerHTML = `
+        <button class="back-btn" type="button" onclick="showForm('join')">Back</button>
         <div class="join-success-heading">
             <span class="join-success-check" aria-hidden="true">✓</span>
             <div>
@@ -112,7 +129,7 @@ function joinGroup() {
             <div><strong>Next step: Weekly availability</strong><p>Choose the days and hours you can work.</p></div>
         </div>
         <button class="primary-btn full-btn join-success-continue" onclick="openAvailability()">
-            Set Up Availability <span aria-hidden="true">→</span>
+            Set Up Availability
         </button>
     `;
 
@@ -146,18 +163,27 @@ function submitAvailability() {
     const availability = {
         member: localStorage.getItem("taskSyncMember"),
         days: selectedDays,
-        hoursPerWeek: hours
+        hoursPerWeek: hours,
+        groupCode: readTaskSyncJSON("taskSyncGroup", {})?.code || ""
     };
 
     localStorage.setItem(
         "taskSyncAvailability",
         JSON.stringify(availability)
     );
+    upsertTaskSyncMember(availability.member, {
+        role: availability.member === readTaskSyncJSON("taskSyncGroup", {})?.leader ? "Leader" : "Member",
+        groupCode: availability.groupCode,
+        days: selectedDays,
+        hoursPerWeek: hours,
+        availabilitySubmittedAt: new Date().toISOString()
+    });
 
     const result = document.getElementById("availabilityResult");
     result.classList.add("availability-success-result");
 
     result.innerHTML = `
+        <button class="back-btn" type="button" onclick="openAvailability()">Back</button>
         <div class="availability-success-heading">
             <span class="availability-success-check" aria-hidden="true">✓</span>
             <div>
@@ -172,7 +198,7 @@ function submitAvailability() {
         </div>
         <p class="availability-success-note">You can update these details later if your schedule changes.</p>
         <button class="primary-btn full-btn availability-success-continue" onclick="goToDashboard()">
-            Go to Dashboard <span aria-hidden="true">→</span>
+            Go to Dashboard
         </button>
     `;
 
@@ -396,10 +422,17 @@ function saveMemberAvailability() {
         return;
     }
 
-    // Temporary storage for frontend testing
+    // Keep the current prototype keys in sync with the multi-member roster.
     localStorage.setItem("weeklyAvailability", hours);
     localStorage.setItem("availabilityNotes", notes);
     localStorage.setItem("taskSyncMember3Availability", hours);
+    upsertTaskSyncMember("Member 3", {
+        role: "Member",
+        hoursPerWeek: hours,
+        days: [],
+        availabilityNotes: notes,
+        availabilitySubmittedAt: new Date().toISOString()
+    });
 
     alert("Your weekly availability has been submitted!");
     openAllocation();
@@ -417,6 +450,31 @@ function readTaskSyncJSON(key, fallback = null) {
     }
 }
 
+function upsertTaskSyncMember(name, updates = {}) {
+    const cleanName = String(name || "").trim();
+    if (!cleanName) return null;
+    const group = readTaskSyncJSON("taskSyncGroup", null);
+    const groupCode = updates.groupCode || group?.code || "";
+    const stored = readTaskSyncJSON("taskSyncMembers", []);
+    const roster = Array.isArray(stored) ? stored.slice() : Array.isArray(stored?.members) ? stored.members.slice() : [];
+    const matchingRoster = groupCode
+        ? roster.filter(member => !member.groupCode || member.groupCode === groupCode)
+        : roster;
+    const existingIndex = matchingRoster.findIndex(member => String(member.name || member.memberName || "").toLowerCase() === cleanName.toLowerCase());
+    const existing = existingIndex >= 0 ? matchingRoster[existingIndex] : null;
+    const member = {
+        ...(existing || {}),
+        ...updates,
+        id: existing?.id || `member-${Date.now()}-${matchingRoster.length + 1}`,
+        name: cleanName,
+        groupCode
+    };
+    if (existingIndex >= 0) matchingRoster[existingIndex] = member;
+    else matchingRoster.push(member);
+    localStorage.setItem("taskSyncMembers", JSON.stringify(matchingRoster));
+    return member;
+}
+
 function escapeAllocationText(value) {
     return String(value ?? "").replace(/[&<>"']/g, character => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
@@ -428,21 +486,18 @@ function formatCapacity(hours) {
 }
 
 function getAllocationDeadlineDays() {
+    const schedule = readTaskSyncJSON("taskSyncSchedule", {});
     const storedDeadline = localStorage.getItem("taskSyncDeadline")
-        || localStorage.getItem("taskSyncAssignmentDeadline");
-    if (storedDeadline) {
-        const deadline = new Date(storedDeadline);
-        if (!Number.isNaN(deadline.getTime())) {
-            return Math.max(1, Math.ceil((deadline.setHours(23, 59, 59, 999) - Date.now()) / 86400000));
-        }
-    }
-
-    const deadlineLabel = Array.from(document.querySelectorAll(".schedule-info-grid p"))
-        .find(item => item.querySelector("span")?.textContent.toLowerCase().includes("deadline"))
-        ?.querySelector("strong")?.textContent || "";
-    const dayMatch = deadlineLabel.match(/day\s*(\d+)/i);
-    // The existing prototype has no calendar deadline; its schedule sample ends on Day 14.
-    return dayMatch ? Math.max(1, Number(dayMatch[1])) : 14;
+        || localStorage.getItem("taskSyncAssignmentDeadline")
+        || schedule?.deadline
+        || "";
+    if (!storedDeadline) return null;
+    const deadline = new Date(`${String(storedDeadline).slice(0, 10)}T00:00:00`);
+    if (Number.isNaN(deadline.getTime())) return null;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const days = Math.ceil((deadline.getTime() - today.getTime()) / 86400000);
+    return days < 0 ? 0 : Math.max(1, days);
 }
 
 function getExistingWorkload(name, id, source = {}) {
@@ -459,10 +514,17 @@ function getExistingWorkload(name, id, source = {}) {
 }
 
 function getAllocationMembers(deadlineDays) {
+    const group = readTaskSyncJSON("taskSyncGroup", null);
+    const groupCode = group?.code || "";
     const storedRoster = readTaskSyncJSON("taskSyncMembers", null);
-    const roster = Array.isArray(storedRoster)
+    const savedRoster = Array.isArray(storedRoster)
         ? storedRoster
-        : Array.isArray(storedRoster?.members) ? storedRoster.members : null;
+        : Array.isArray(storedRoster?.members)
+            ? storedRoster.members
+            : storedRoster && typeof storedRoster === "object"
+                ? Object.entries(storedRoster).map(([name, member]) => ({ ...(member || {}), name: member?.name || name }))
+                : null;
+    const roster = savedRoster?.filter(source => !source?.groupCode || !groupCode || source.groupCode === groupCode) || null;
     const members = [];
     const upsert = (source, fallbackName = "") => {
         const name = String(source?.name ?? source?.memberName ?? source?.displayName ?? fallbackName).trim();
@@ -471,9 +533,9 @@ function getAllocationMembers(deadlineDays) {
         const rawHours = source?.hoursPerWeek ?? source?.weeklyHours ?? source?.availableHoursPerWeek ?? source?.availableHours
             ?? availability.hoursPerWeek ?? availability.weeklyHours ?? availability.availableHours ?? availability.hours;
         const parsedHours = rawHours === "" || rawHours == null ? null : Number(rawHours);
-        const hoursPerWeek = Number.isFinite(parsedHours) && parsedHours > 0 && parsedHours <= 168 ? parsedHours : null;
+        const hoursPerWeek = Number.isFinite(parsedHours) && parsedHours >= 0 && parsedHours <= 168 ? parsedHours : null;
         const existing = members.find(member => member.name.toLowerCase() === name.toLowerCase());
-        const member = existing || { id: `member-${members.length + 1}`, name };
+        const member = existing || { id: String(source?.id || `member-${members.length + 1}`), name };
         member.name = name;
         if (hoursPerWeek !== null) member.hoursPerWeek = hoursPerWeek;
         else if (member.hoursPerWeek === undefined) member.hoursPerWeek = null;
@@ -487,37 +549,35 @@ function getAllocationMembers(deadlineDays) {
 
     if (roster?.length) roster.forEach(source => upsert(source));
 
+    if (group?.leader) upsert({ name: group.leader, role: "Leader", groupCode: group.code });
+
     const joinedAvailability = readTaskSyncJSON("taskSyncAvailability", null);
-    if (joinedAvailability?.member && joinedAvailability.hoursPerWeek) {
-        upsert(joinedAvailability, joinedAvailability.member);
-    }
+    const joinedRecords = Array.isArray(joinedAvailability)
+        ? joinedAvailability
+        : Array.isArray(joinedAvailability?.members)
+            ? joinedAvailability.members
+            : [joinedAvailability];
+    joinedRecords.forEach(record => {
+        if (record?.member && record.hoursPerWeek
+            && (!record.groupCode || !group?.code || record.groupCode === group.code)) {
+            upsert(record, record.member);
+        }
+    });
 
     const member3Hours = localStorage.getItem("taskSyncMember3Availability")
         ?? localStorage.getItem("weeklyAvailability");
-    if (member3Hours !== null && Number(member3Hours) > 0) {
+    const hasMember3Record = members.some(member => member.name.toLowerCase() === "member 3");
+    if (!hasMember3Record && member3Hours !== null && Number(member3Hours) > 0) {
         upsert({ name: "Member 3", hoursPerWeek: Number(member3Hours) });
     }
 
-    if (!members.length) {
-        const cards = Array.from(document.querySelectorAll("#groupMembersScreen .member-card"));
-        cards.forEach(card => {
-            const name = card.querySelector(".member-details h4")?.textContent.trim();
-            const availabilityText = card.querySelector(".member-details p")?.textContent || "";
-            const hoursMatch = availabilityText.match(/(\d+(?:\.\d+)?)/);
-            upsert({ name, hoursPerWeek: hoursMatch ? Number(hoursMatch[1]) : null });
-        });
-    }
-
-    if (!members.length) {
-        // Frontend demo fallback: these values mirror the prototype's existing Group Members cards.
-        [
-            { name: "Member 1", hoursPerWeek: 5 },
-            { name: "Member 2", hoursPerWeek: 8 },
-            { name: "Member 3", hoursPerWeek: null }
-        ].forEach(source => upsert(source));
-    }
-
-    return members;
+    return members.map(member => {
+        const capacityKnown = deadlineDays !== null && !member.pending;
+        member.capacityHours = capacityKnown ? member.hoursPerWeek * deadlineDays / 7 : null;
+        member.baseRemaining = capacityKnown ? Math.max(0, member.capacityHours - member.existingWorkload) : 0;
+        member.capacityUnknown = deadlineDays === null && !member.pending;
+        return member;
+    });
 }
 
 function getAllocationTasks() {
@@ -556,6 +616,19 @@ function getAllocationTasks() {
     });
 }
 
+function updateAllocationDeadline(deadlineValue) {
+    const schedule = readTaskSyncJSON("taskSyncSchedule", {}) || {};
+    if (deadlineValue) {
+        localStorage.setItem("taskSyncDeadline", deadlineValue);
+        schedule.deadline = deadlineValue;
+    } else {
+        localStorage.removeItem("taskSyncDeadline");
+        delete schedule.deadline;
+    }
+    localStorage.setItem("taskSyncSchedule", JSON.stringify(schedule));
+    openAllocation();
+}
+
 function createAllocationSuggestions(tasks, members, previous = null) {
     const oldAssignments = new Map((previous?.assignments || []).map(item => [item.taskId, item.memberId]));
     const assignedHours = new Map(members.map(member => [member.id, 0]));
@@ -569,20 +642,33 @@ function createAllocationSuggestions(tasks, members, previous = null) {
     const order = tasks.map((task, index) => index).sort((a, b) => tasks[b].hours - tasks[a].hours || a - b);
 
     // Keep a previously approved review when reopening; otherwise greedily balance the largest tasks first.
+    let preservedPrevious = false;
     if (oldAssignments.size) {
+        const previousAllocationHours = new Map(members.map(member => [member.id, 0]));
         assignments.forEach(assignment => {
             const memberId = oldAssignments.get(assignment.taskId);
             const member = members.find(item => item.id === memberId || item.name === previous.assignments.find(old => old.taskId === assignment.taskId)?.memberName);
-            if (member) {
+            if (member && !member.pending && member.capacityHours !== null) {
                 assignment.memberId = member.id;
-                assignedHours.set(member.id, (assignedHours.get(member.id) || 0) + assignment.hours);
+                previousAllocationHours.set(member.id, previousAllocationHours.get(member.id) + assignment.hours);
                 assignment.explanation = "Previously approved assignment; review the updated capacity before approving again.";
             }
         });
-    } else {
+        preservedPrevious = assignments.every(assignment => assignment.memberId)
+            && members.every(member => previousAllocationHours.get(member.id) <= member.baseRemaining + 0.01);
+        if (preservedPrevious) {
+            previousAllocationHours.forEach((hours, memberId) => assignedHours.set(memberId, hours));
+        } else {
+            assignments.forEach(assignment => {
+                assignment.memberId = "";
+                assignment.explanation = "";
+            });
+        }
+    }
+    if (!preservedPrevious) {
         order.forEach(taskIndex => {
             const task = tasks[taskIndex];
-            const candidates = members.filter(member => !member.pending
+            const candidates = members.filter(member => !member.pending && member.capacityHours !== null
                 && member.baseRemaining - (assignedHours.get(member.id) || 0) >= task.hours);
             candidates.sort((a, b) => {
                 const aLoad = (a.existingWorkload + assignedHours.get(a.id) + task.hours) / Math.max(1, a.capacityHours);
@@ -601,13 +687,22 @@ function createAllocationSuggestions(tasks, members, previous = null) {
     return assignments;
 }
 
+function getApprovedTaskAllocation() {
+    const groupCode = readTaskSyncJSON("taskSyncGroup", null)?.code;
+    return [
+        readTaskSyncJSON("taskSyncApprovedAllocation", null),
+        readTaskSyncJSON("taskSyncAllocation", null)
+    ].find(allocation => allocation?.status === "Approved"
+        && Array.isArray(allocation.assignments)
+        && (!allocation.groupCode || !groupCode || allocation.groupCode === groupCode)) || null;
+}
+
 function openAllocation() {
     navigateTo("allocationScreen");
     const deadlineDays = getAllocationDeadlineDays();
     const members = getAllocationMembers(deadlineDays);
     const tasks = getAllocationTasks();
-    const previous = readTaskSyncJSON("taskSyncApprovedAllocation", null)
-        || readTaskSyncJSON("taskSyncAllocation", null);
+    const previous = getApprovedTaskAllocation();
     const isPreviouslyApproved = previous?.status === "Approved" && Array.isArray(previous.assignments);
     currentAllocationReview = {
         deadlineDays,
@@ -637,9 +732,12 @@ function getAllocationMetrics() {
     });
     return state.members.map(member => {
         const assignedHours = workloads.get(member.id) || 0;
-        const remaining = member.capacityHours - member.existingWorkload - assignedHours;
+        const remaining = member.capacityHours === null
+            ? null
+            : member.capacityHours - member.existingWorkload - assignedHours;
         let status = "Available";
         if (member.pending) status = "Pending Availability";
+        else if (member.capacityUnknown) status = "Deadline Required";
         else if (member.capacityHours <= member.existingWorkload || remaining < 0) status = "Insufficient Availability";
         else if (remaining <= Math.max(1, member.capacityHours * 0.2)) status = "Limited Capacity";
         return { ...member, assignedHours, remaining, status };
@@ -656,12 +754,15 @@ function getAllocationIssues(metrics = getAllocationMetrics()) {
     });
     const overloaded = metrics.filter(member => !member.pending && member.remaining < -0.01);
     const totalTaskHours = state.tasks.reduce((sum, task) => sum + task.hours, 0);
-    const knownCapacity = metrics.reduce((sum, member) => sum + Math.max(0, member.capacityHours - member.existingWorkload), 0);
+    const knownCapacity = metrics.reduce((sum, member) => sum + (member.capacityHours === null ? 0 : Math.max(0, member.capacityHours - member.existingWorkload)), 0);
+    if (!state.members.length) issues.push("No group members are available in the saved roster. Add members and submit availability before allocating tasks.");
+    if (state.deadlineDays === null) issues.push("Set the assignment deadline to calculate capacity and generate a safe allocation.");
+    if (state.deadlineDays === 0) issues.push("The assignment deadline has passed. Set a future deadline before approving this allocation.");
     if (!state.planApproved) issues.push("Approve the assignment task plan before approving this allocation.");
     if (unassigned.length) issues.push(`${unassigned.length} task${unassigned.length === 1 ? " is" : "s are"} unassigned because no member has enough remaining capacity.`);
     if (assignedPending.length) issues.push(`${assignedPending.length} task${assignedPending.length === 1 ? " is" : "s are"} assigned to members with pending availability.`);
     if (overloaded.length) issues.push(`${overloaded.map(member => member.name).join(", ")} exceed${overloaded.length === 1 ? "s" : ""} their estimated capacity.`);
-    if (totalTaskHours > knownCapacity + 0.01) issues.push(`Group capacity is insufficient: ${formatCapacity(totalTaskHours)} task hours vs ${formatCapacity(knownCapacity)} available hours until the deadline.`);
+    if (state.deadlineDays !== null && state.deadlineDays > 0 && totalTaskHours > knownCapacity + 0.01) issues.push(`Group capacity is insufficient: ${formatCapacity(totalTaskHours)} task hours vs ${formatCapacity(knownCapacity)} available hours until the deadline.`);
     return { issues, unassigned, assignedPending, overloaded, totalTaskHours, knownCapacity };
 }
 
@@ -678,30 +779,44 @@ function renderAllocationReview() {
     const warning = document.getElementById("allocationCapacityWarning");
     const message = document.getElementById("allocationApprovalMessage");
     const approveButton = document.getElementById("approveAllocationButton");
+    const deadlineInput = document.getElementById("allocationDeadline");
 
     if (!memberGrid || !taskGrid || !workloadGrid || !approveButton) return;
-    const hasStoredDeadline = Boolean(localStorage.getItem("taskSyncDeadline") || localStorage.getItem("taskSyncAssignmentDeadline"));
-    if (deadlineNote) deadlineNote.textContent = `Estimated capacity over ${state.deadlineDays} days to the assignment deadline${!hasStoredDeadline ? " · demo estimate" : ""}`;
+    if (deadlineInput) deadlineInput.value = localStorage.getItem("taskSyncDeadline") || localStorage.getItem("taskSyncAssignmentDeadline") || readTaskSyncJSON("taskSyncSchedule", {})?.deadline || "";
+    if (deadlineInput) {
+        const today = new Date();
+        today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+        deadlineInput.min = today.toISOString().slice(0, 10);
+    }
+    if (deadlineNote) deadlineNote.textContent = state.deadlineDays === null
+        ? "Set an assignment deadline to calculate capacity accurately"
+        : state.deadlineDays === 0
+            ? "The assignment deadline has passed"
+            : `Capacity estimated across ${state.deadlineDays} remaining day${state.deadlineDays === 1 ? "" : "s"}`;
     const pendingCount = metrics.filter(member => member.pending).length;
-    summary.textContent = pendingCount ? `${pendingCount} pending availability` : `${metrics.length} members ready`;
-    summary.className = `allocation-summary-badge ${pendingCount ? "allocation-pending-badge" : "allocation-ready-badge"}`;
+    summary.textContent = state.deadlineDays === null ? "Deadline required" : pendingCount ? `${pendingCount} pending availability` : `${metrics.length} member${metrics.length === 1 ? "" : "s"} listed`;
+    summary.className = `allocation-summary-badge ${state.deadlineDays === null || pendingCount ? "allocation-pending-badge" : "allocation-ready-badge"}`;
 
     memberGrid.innerHTML = metrics.map(member => {
         const statusClass = member.status === "Available" ? "member-status-available"
             : member.status === "Limited Capacity" ? "member-status-limited"
-                : member.status === "Pending Availability" ? "member-status-pending" : "member-status-insufficient";
+                : member.status === "Pending Availability" || member.status === "Deadline Required" ? "member-status-pending" : "member-status-insufficient";
         const availability = member.pending ? "Not submitted" : `${formatCapacity(member.hoursPerWeek)} h / week`;
+        const capacityText = member.pending ? "availability pending" : member.capacityHours === null ? "set deadline to calculate" : `${formatCapacity(member.capacityHours)} h to deadline`;
         return `<article class="member-availability-card ${member.pending ? "pending-member-card" : ""}">
             <span class="member-initial">${escapeAllocationText(member.name.split(/\s+/).map(part => part[0]).join("").slice(0, 2).toUpperCase())}</span>
-            <div class="member-availability-details"><h4>${escapeAllocationText(member.name)}</h4><p>${availability} <span>· ${member.pending ? "capacity unknown" : `${formatCapacity(member.capacityHours)} h to deadline`}</span></p></div>
+            <div class="member-availability-details"><h4>${escapeAllocationText(member.name)}</h4><p>${availability} <span>· ${escapeAllocationText(capacityText)}</span></p></div>
             <span class="availability-badge ${statusClass}">${escapeAllocationText(member.status)}</span>
             ${member.pending && member.name.toLowerCase() === "member 3" ? `<button class="member-availability-link" type="button" onclick="openMemberAvailability()">Submit hours</button>` : ""}
         </article>`;
     }).join("");
+    if (!metrics.length) {
+        memberGrid.innerHTML = `<p class="allocation-empty-state">No group member records are saved in this browser yet. Members need to join this group and submit weekly availability before tasks can be allocated.</p>`;
+    }
 
     taskGrid.innerHTML = state.tasks.map((task, index) => {
         const assignment = state.assignments[index];
-        const options = state.members.map(member => `<option value="${escapeAllocationText(member.id)}" ${assignment.memberId === member.id ? "selected" : ""}>${escapeAllocationText(member.name)}${member.pending ? " · pending" : ""}</option>`).join("");
+        const options = state.members.map(member => `<option value="${escapeAllocationText(member.id)}" ${assignment.memberId === member.id ? "selected" : ""}>${escapeAllocationText(member.name)}${member.pending ? " · pending" : member.capacityUnknown ? " · deadline needed" : ""}</option>`).join("");
         const subtasks = task.subtasks.length ? `<ul>${task.subtasks.map(subtask => `<li>${escapeAllocationText(subtask)}</li>`).join("")}</ul>` : "";
         return `<article class="allocation-task-card" data-task-index="${index}">
             <div class="allocation-task-title"><span class="allocation-task-number">${String(index + 1).padStart(2, "0")}</span><h4>${escapeAllocationText(task.name)}</h4><span class="allocation-hours">${formatCapacity(task.hours)} h</span></div>
@@ -714,8 +829,8 @@ function renderAllocationReview() {
     }).join("");
 
     workloadGrid.innerHTML = metrics.map(member => `<article class="allocation-workload-card">
-        <div class="allocation-workload-heading"><strong>${escapeAllocationText(member.name)}</strong><span class="workload-status ${member.status === "Available" ? "member-status-available" : member.status === "Limited Capacity" ? "member-status-limited" : member.status === "Pending Availability" ? "member-status-pending" : "member-status-insufficient"}">${escapeAllocationText(member.status)}</span></div>
-        <div class="allocation-workload-metrics"><span>Capacity<strong>${member.pending ? "—" : `${formatCapacity(member.capacityHours)} h`}</strong></span><span>Existing<strong>${formatCapacity(member.existingWorkload)} h</strong></span><span>Tasks<strong>${formatCapacity(member.assignedHours)} h</strong></span><span>Remaining<strong class="${member.remaining < 0 ? "capacity-over" : ""}">${member.pending ? "—" : `${formatCapacity(member.remaining)} h`}</strong></span></div>
+        <div class="allocation-workload-heading"><strong>${escapeAllocationText(member.name)}</strong><span class="workload-status ${member.status === "Available" ? "member-status-available" : member.status === "Limited Capacity" ? "member-status-limited" : member.status === "Pending Availability" || member.status === "Deadline Required" ? "member-status-pending" : "member-status-insufficient"}">${escapeAllocationText(member.status)}</span></div>
+        <div class="allocation-workload-metrics"><span>Capacity<strong>${member.capacityHours === null ? "—" : `${formatCapacity(member.capacityHours)} h`}</strong></span><span>Existing<strong>${formatCapacity(member.existingWorkload)} h</strong></span><span>Tasks<strong>${formatCapacity(member.assignedHours)} h</strong></span><span>Remaining<strong class="${member.remaining !== null && member.remaining < 0 ? "capacity-over" : ""}">${member.remaining === null ? "—" : `${formatCapacity(member.remaining)} h`}</strong></span></div>
     </article>`).join("");
 
     if (warning) {
@@ -725,7 +840,7 @@ function renderAllocationReview() {
         if (!issueState.issues.length && pendingCount) messages.push(`${pendingCount} member${pendingCount === 1 ? " has" : "s have"} pending availability and will not receive tasks until capacity is submitted.`);
         warning.innerHTML = `${escapeAllocationText(messages.join(" "))}${!state.planApproved ? ` <button class="allocation-warning-action" type="button" onclick="openPlanReview()">Review task plan</button>` : ""}`;
     }
-    const canApprove = state.planApproved && !issueState.unassigned.length && !issueState.assignedPending.length && !issueState.overloaded.length
+    const canApprove = state.deadlineDays !== null && state.deadlineDays > 0 && state.planApproved && !issueState.unassigned.length && !issueState.assignedPending.length && !issueState.overloaded.length
         && state.tasks.length > 0 && state.tasks.every(task => task.hours > 0);
     approveButton.disabled = !canApprove;
     message.textContent = canApprove
@@ -744,6 +859,8 @@ function updateAllocation(taskIndex, memberId) {
         const current = metrics.find(item => item.id === member.id);
         assignment.explanation = member.pending
             ? "Manual assignment selected, but this member has not submitted availability."
+            : member.capacityUnknown
+                ? "Set the assignment deadline before this member's capacity can be calculated."
             : current?.remaining < 0
                 ? "Manual assignment exceeds this member's estimated remaining capacity. Reassign work to clear the warning."
                 : "Manually assigned by the group leader. Workload and remaining capacity have been recalculated.";
@@ -763,6 +880,10 @@ function approveAllocation() {
     if (!currentAllocationReview) openAllocation();
     const metrics = getAllocationMetrics();
     const issueState = getAllocationIssues(metrics);
+    if (currentAllocationReview.deadlineDays === null || currentAllocationReview.deadlineDays <= 0) {
+        alert("Set a valid future assignment deadline before approving this allocation.");
+        return;
+    }
     if (!currentAllocationReview.planApproved) {
         alert("Approve the assignment task plan before approving this allocation.");
         return;
@@ -778,6 +899,8 @@ function approveAllocation() {
     const allocation = {
         status: "Approved",
         approvedAt: new Date().toISOString(),
+        groupCode: readTaskSyncJSON("taskSyncGroup", null)?.code || "",
+        deadline: localStorage.getItem("taskSyncDeadline") || "",
         deadlineDays: currentAllocationReview.deadlineDays,
         tasks: currentAllocationReview.tasks,
         members: metrics.map(member => ({
@@ -818,9 +941,19 @@ function openSchedule() {
         document.getElementById("testingDuration").textContent = savedSchedule.testing;
     }
 
-    const allocation = readTaskSyncJSON("taskSyncApprovedAllocation", null)
-        || readTaskSyncJSON("taskSyncAllocation", null);
-    const approved = allocation?.status === "Approved" && Array.isArray(allocation.assignments);
+    const deadlineText = localStorage.getItem("taskSyncDeadline")
+        || localStorage.getItem("taskSyncAssignmentDeadline")
+        || savedSchedule?.deadline;
+    const deadlineElement = document.getElementById("scheduleDeadline");
+    if (deadlineElement) {
+        const deadlineDate = deadlineText ? new Date(`${String(deadlineText).slice(0, 10)}T00:00:00`) : null;
+        deadlineElement.textContent = deadlineDate && !Number.isNaN(deadlineDate.getTime())
+            ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(deadlineDate)
+            : "To be confirmed";
+    }
+
+    const allocation = getApprovedTaskAllocation();
+    const approved = Boolean(allocation);
     for (let index = 0; index < 4; index += 1) {
         const assignee = document.getElementById(`scheduleAssignee${index + 1}`);
         if (!assignee) continue;
