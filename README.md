@@ -86,3 +86,18 @@ This project is being developed as part of the ILMUcode: Jom Bina Hackathon.
 - [ ] Implement progress tracking and automatic re-planning.
 - [ ] Integrate all system components.
 - [ ] Perform testing and prepare the final demonstration.
+
+## Run the frontend prototype
+
+Open `index.html` in a browser, or serve this folder locally (for example, run
+`python -m http.server 8000` here and open `http://localhost:8000`). The app uses
+the existing `index.html`, `style.css`, and `app.js` files and stores its demo
+group in that browser's LocalStorage.
+
+To try the main flow, create a group, switch person and join with the invitation
+code, save weekly availability for each person, then return to the leader and
+review the assignment plan, task allocation, and schedule. The PDF picker
+validates and selects a local PDF. It does not extract text or call an AI
+service; the displayed assignment analysis is sample content. Group data is
+local to one browser and is not shared across devices or users because this
+prototype has no backend.
