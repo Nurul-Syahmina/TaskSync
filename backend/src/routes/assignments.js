@@ -8,6 +8,7 @@ const { getAssignmentAccess } = require("../utils/access");
 const checkPlan = require("../services/planValidation");
 const uploadPdf = require("../middleware/uploadPdf");
 const { validatePdf, safeOriginalName, saveAssignmentPdf } = require("../services/pdfUpload");
+const { extractPdfText } = require("../services/pdfText");
 
 // Accepts "2027-07-16" or a full ISO date-time. Date-only values mean the end of that day.
 const dateInput = z.string().refine((v) => !Number.isNaN(Date.parse(v)), "Invalid date");
@@ -56,15 +57,20 @@ router.post("/:id/pdf", asyncHandler(async (req, res, next) => {
     }
 
     const pdfName = safeOriginalName(req.file.originalname);
+    let extractedTextLength;
     try {
+      // Extract before replacing the stored PDF so an unreadable upload never
+      // replaces a previously working assignment brief.
+      const briefText = await extractPdfText(req.file.buffer);
+      extractedTextLength = briefText.length;
       await saveAssignmentPdf(id.data, req.file.buffer, () =>
-        db.execute("UPDATE assignments SET pdf_name=? WHERE id=?", [pdfName, id.data]));
-    } catch (saveError) {
-      return next(saveError);
+        db.execute("UPDATE assignments SET pdf_name=?, brief_text=? WHERE id=?", [pdfName, briefText, id.data]));
+    } catch (uploadError) {
+      return next(uploadError);
     }
     res.status(200).json({
       message: "PDF uploaded successfully",
-      assignment: { id: id.data, pdfName }
+      assignment: { id: id.data, pdfName, extractedTextLength }
     });
   });
 }));
