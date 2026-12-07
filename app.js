@@ -197,7 +197,13 @@ function goToDashboard() {
 }
 
 function openAssignment() {
-    alert("Assignment Breakdown screen will be developed next.");
+    document.getElementById("dashboardScreen").classList.add("hidden");
+    document.getElementById("assignmentScreen").classList.remove("hidden");
+}
+
+function backFromAssignment() {
+    document.getElementById("assignmentScreen").classList.add("hidden");
+    document.getElementById("dashboardScreen").classList.remove("hidden");
 }
 
 function showComingSoon(feature) {
@@ -206,4 +212,49 @@ function showComingSoon(feature) {
 
 function showComingSoon(feature) {
     alert(feature + " screen will be developed soon.");
+}
+
+
+function openUploadScreen() {
+    document.getElementById("dashboardScreen").classList.add("hidden");
+
+    document.getElementById("uploadScreen").classList.remove("hidden");
+}
+
+function backToDashboard() {
+    document.getElementById("uploadScreen").classList.add("hidden");
+
+    document.getElementById("dashboardScreen").classList.remove("hidden");
+}
+
+function showFileName() {
+    const file = document.getElementById("assignmentFile").files[0];
+
+    if (file) {
+        document.getElementById("fileName").textContent = file.name;
+    }
+}
+
+function uploadAssignment() {
+    const file = document.getElementById("assignmentFile").files[0];
+
+    if (!file) {
+        alert("Please select an assignment PDF first.");
+        return;
+    }
+
+    if (file.type !== "application/pdf") {
+        alert("Please upload a PDF file only.");
+        return;
+    }
+
+    localStorage.setItem("taskSyncAssignmentName", file.name);
+
+    alert("PDF selected successfully! AI Analysis screen will be developed next.");
+}
+
+function approveAssignmentPlan() {
+    localStorage.setItem("taskSyncPlanApproved", "true");
+
+    alert("Assignment task plan approved successfully!");
 }

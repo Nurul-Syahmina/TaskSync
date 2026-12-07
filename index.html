@@ -174,105 +174,247 @@
 
 
         <!-- Group Dashboard: IMPORTANT - OUTSIDE formSection -->
-        <div id="dashboardScreen" class="dashboard-screen hidden">
 
-            <div class="dashboard-header">
+<div id="dashboardScreen" class="dashboard-screen hidden">
 
-                <div>
-                    <span class="tag">GROUP WORKSPACE</span>
-                    <h2 id="dashboardGroupName">My Group</h2>
-                    <p>Manage your academic assignment in one place.</p>
-                </div>
+    <div class="dashboard-top">
+        <h3>TaskSync</h3>
+        <span class="workspace-tag">GROUP WORKSPACE</span>
+    </div>
 
-                <div class="member-profile">
-                    <div class="profile-icon" id="profileIcon">U</div>
-                    <span id="dashboardMemberName">Member</span>
-                </div>
+    <div class="welcome-card">
+        <h2>Welcome back! 👋</h2>
+        <p>Manage your academic assignment and collaborate with your team.</p>
 
+        <h3>Your Group: <span id="dashboardGroupName">My Group</span></h3>
+        <p id="groupCodeDisplay">Group Code: -</p>
+
+        <p class="member-info">
+            Member: <strong id="dashboardMemberName">Member</strong>
+            <span id="profileIcon" class="hidden"></span>
+        </p>
+    </div>
+
+    <div class="dashboard-stats">
+        <div class="stat-card">
+            <h2>4</h2>
+            <p>Members</p>
+        </div>
+
+        <div class="stat-card">
+            <h2>12</h2>
+            <p>Tasks</p>
+        </div>
+
+        <div class="stat-card">
+            <h2 id="availabilityHours">20h</h2>
+            <p>Availability</p>
+        </div>
+    </div>
+
+    <h3 class="workspace-heading">Workspace</h3>
+
+    <div class="workspace-grid">
+
+        <div class="workspace-card">
+            <span class="card-icon">📋</span>
+            <h3>Assignment Tasks</h3>
+            <p>Break down your assignment into tasks.</p>
+            <button onclick="openAssignment()">View Assignment</button>
+        </div>
+
+        <div class="workspace-card">
+            <span class="card-icon">⚖️</span>
+            <h3>Task Allocation</h3>
+            <p>Manage member workloads.</p>
+            <button onclick="showComingSoon('Task Allocation')">View Allocation</button>
+        </div>
+
+        <div class="workspace-card">
+            <span class="card-icon">🗓️</span>
+            <h3>Project Schedule</h3>
+            <p>Track progress and deadlines.</p>
+            <button onclick="showComingSoon('Project Schedule')">View Schedule</button>
+        </div>
+
+        <div class="workspace-card">
+            <span class="card-icon">📄</span>
+            <h3>Upload Assignment</h3>
+            <p>Upload your assignment PDF.</p>
+            <button onclick="openUploadScreen()">Upload PDF</button>
+        </div>
+
+    </div>
+</div>
+
+
+<!-- Upload Assignment Screen -->
+<section id="uploadScreen" class="upload-screen hidden">
+
+    <div class="upload-card">
+
+        <button class="back-btn" onclick="backToDashboard()">
+            ← Back to Dashboard
+        </button>
+
+        <span class="tag">ASSIGNMENT SETUP</span>
+
+        <h2>Upload Assignment</h2>
+
+        <p>
+            Upload your assignment brief in PDF format.
+            TaskSync will analyse the requirements and grading criteria.
+        </p>
+
+        <div class="upload-area">
+            <div class="upload-icon">📄</div>
+
+            <h3>Upload your PDF file</h3>
+
+            <p>Select your assignment brief from your device.</p>
+
+            <input
+                type="file"
+                id="assignmentFile"
+                accept=".pdf,application/pdf"
+                onchange="showFileName()"
+            >
+
+            <p id="fileName">No file selected</p>
+        </div>
+
+        <button class="primary-btn full-btn"
+            onclick="uploadAssignment()">
+            Continue to AI Analysis
+        </button>
+
+    </div>
+
+</section>
+
+<!-- Assignment Breakdown Screen -->
+
+<!-- ASSIGNMENT BREAKDOWN SCREEN -->
+<section id="assignmentScreen" class="assignment-page hidden">
+
+    <div class="assignment-container">
+
+        <div class="assignment-top">
+            <button class="back-btn" onclick="backFromAssignment()">
+                ← Back to Dashboard
+            </button>
+            <span class="assignment-tag">ASSIGNMENT MANAGEMENT</span>
+        </div>
+
+        <div class="assignment-heading">
+            <h2>Assignment Breakdown</h2>
+            <p>Review your assignment tasks and requirements.</p>
+        </div>
+
+        <div class="assignment-info">
+            <div>
+                <span>Assignment</span>
+                <strong>Group Project</strong>
             </div>
-
-
-            <div class="dashboard-cards">
-
-                <!-- Group -->
-                <div class="dashboard-card">
-                    <span class="card-icon">👥</span>
-                    <h3>My Group</h3>
-                    <p id="groupCodeDisplay">Group Code: -</p>
-                    <span class="card-link">Group Workspace</span>
-                </div>
-
-
-                <!-- Availability -->
-                <div class="dashboard-card">
-                    <span class="card-icon">📅</span>
-                    <h3>My Availability</h3>
-                    <p id="availabilityDisplay">Not submitted</p>
-                    <span class="card-link">Weekly Availability</span>
-                </div>
-
-
-                <!-- Assignment -->
-                <div class="dashboard-card">
-                    <span class="card-icon">📋</span>
-                    <h3>Assignment Tasks</h3>
-                    <p>
-                        Break down your assignment into manageable tasks.
-                    </p>
-
-                    <button class="dashboard-btn"
-                        onclick="openAssignment()">
-                        View Assignment
-                    </button>
-                </div>
-
-
-                <!-- Allocation -->
-                <div class="dashboard-card">
-                    <span class="card-icon">⚖️</span>
-                    <h3>Task Allocation</h3>
-                    <p>
-                        View task assignments and member workloads.
-                    </p>
-
-                    <button class="dashboard-btn"
-                        onclick="showComingSoon('Task Allocation')">
-                        View Allocation
-                    </button>
-                </div>
-
-
-                <!-- Schedule -->
-                <div class="dashboard-card">
-                    <span class="card-icon">🗓️</span>
-                    <h3>Project Schedule</h3>
-                    <p>
-                        Track task progress and assignment deadlines.
-                    </p>
-
-                    <button class="dashboard-btn"
-                        onclick="showComingSoon('Project Schedule')">
-                        View Schedule
-                    </button>
-                </div>
-
-
-                <!-- Upload Assignment -->
-                <div class="dashboard-card upload-card">
-                    <span class="card-icon">📄</span>
-                    <h3>Upload Assignment</h3>
-                    <p>
-                        Upload your assignment brief in PDF format.
-                    </p>
-
-                    <button class="dashboard-btn"
-                        onclick="openAssignment()">
-                        Upload PDF
-                    </button>
-                </div>
-
+            <div>
+                <span>Final Deadline</span>
+                <strong>To be confirmed</strong>
+            </div>
+            <div>
+                <span>Total Estimated Effort</span>
+                <strong>19 Hours</strong>
             </div>
         </div>
+
+        <div class="section-heading">
+            <h3>Generated Task Plan</h3>
+            <span class="demo-status">Sample AI Breakdown</span>
+        </div>
+
+        <div class="assignment-task">
+            <div class="task-heading">
+                <h3>01. Research</h3>
+                <span>3 hours</span>
+            </div>
+            <p>Find information and study related topics.</p>
+            <ul>
+                <li>Identify project requirements</li>
+                <li>Research related applications</li>
+            </ul>
+            <small>Dependency: None</small>
+        </div>
+
+        <div class="assignment-task">
+            <div class="task-heading">
+                <h3>02. UI/UX Design</h3>
+                <span>5 hours</span>
+            </div>
+            <p>Create the user interface and design prototype.</p>
+            <ul>
+                <li>Create wireframes</li>
+                <li>Design application screens</li>
+                <li>Prepare prototype</li>
+            </ul>
+            <small>Dependency: Research</small>
+        </div>
+
+        <div class="assignment-task">
+            <div class="task-heading">
+                <h3>03. Development</h3>
+                <span>8 hours</span>
+            </div>
+            <p>Develop the application based on the approved design.</p>
+            <ul>
+                <li>Develop application interface</li>
+                <li>Implement system functions</li>
+            </ul>
+            <small>Dependency: UI/UX Design</small>
+        </div>
+
+        <div class="assignment-task">
+            <div class="task-heading">
+                <h3>04. Testing</h3>
+                <span>3 hours</span>
+            </div>
+            <p>Test the application and fix errors.</p>
+            <ul>
+                <li>Perform functionality testing</li>
+                <li>Fix identified errors</li>
+            </ul>
+            <small>Dependency: Development</small>
+        </div>
+
+        <div class="criteria-card">
+            <h3>Grading Criteria</h3>
+            <p>Review the grading requirements extracted from the assignment brief.</p>
+            <div class="criteria-item">
+                <span>Project Research</span>
+                <strong>To be confirmed</strong>
+            </div>
+            <div class="criteria-item">
+                <span>UI/UX Design</span>
+                <strong>To be confirmed</strong>
+            </div>
+            <div class="criteria-item">
+                <span>System Development</span>
+                <strong>To be confirmed</strong>
+            </div>
+            <div class="criteria-item">
+                <span>Testing and Documentation</span>
+                <strong>To be confirmed</strong>
+            </div>
+        </div>
+
+        <div class="approve-section">
+            <p>Review the generated tasks before approving the plan.</p>
+            <button class="approve-btn" onclick="approveAssignmentPlan()">
+                Approve Task Plan
+            </button>
+        </div>
+
+    </div>
+</section>
+
 
     </main>
 
