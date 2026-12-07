@@ -30,6 +30,11 @@ router.post("/assignments/:assignmentId/generate", asyncHandler(async (req, res)
     return res.status(409).json({ error: `Allocation needs an approved plan and cannot be regenerated after approval (stage: ${a.stage})` });
   }
   if (!a.deadline) return res.status(400).json({ error: "Set the submission deadline first" });
+  if (new Date(a.deadline).getTime() <= Date.now()) {
+    return res.status(409).json({
+      error: "The submission deadline has passed. Update it before generating or replacing the allocation proposal."
+    });
+  }
   const members = await loadMembers(a.team_id);
   const missing = members.filter((m) => !m.availability_set_at).map((m) => m.name);
   if (missing.length) return res.status(400).json({ error: "Every member must submit availability first", missing });

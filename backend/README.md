@@ -16,7 +16,7 @@ REST API starter for TaskSync using Node.js, Express and MySQL.
    ```bash
    npm install
    ```
-3. Copy `.env.example` to `.env` and set database credentials and a random JWT secret (32+ characters).
+3. Copy `.env.example` to `.env` and set database credentials, a random JWT secret (32+ characters), and the server-side `GEMINI_API_KEY`. `GEMINI_MODEL` is optional and defaults to `gemini-3.5-flash-lite`. Never place the Gemini key in frontend code or commit a real key.
 4. Start the API:
    ```bash
    npm run dev
@@ -27,6 +27,11 @@ REST API starter for TaskSync using Node.js, Express and MySQL.
 See `docs/API_CONTRACT.md` for the full contract with request and response examples, the Gemini plan format, and the stage rules.
 
 Flow: start or join a group, members submit availability, the plan is saved and approved, the allocation is generated and approved, then Feature 3.
+
+### Generate a plan with Gemini
+After uploading a PDF and extracting its brief text, a group leader can call `POST /api/assignments/:id/plan/generate` with a bearer token and no request body. The backend sends `assignments.brief_text` to Gemini, validates the generated JSON using the shared plan schema and dependency checks, and only then saves the plan in a database transaction. The endpoint returns the saved plan for leader review. Existing `POST /api/assignments/:id/plan` remains available for submitting a prepared plan.
+
+Brief text must be present and no longer than 200,000 characters. Gemini failures, malformed output, or validation failures leave any previously saved plan unchanged. The prompt treats the assignment brief as untrusted document content. Scanned PDFs still need OCR before this workflow can use them.
 
 ### Upload an assignment PDF
 1. Create an assignment with `POST /api/assignments` and keep the returned assignment ID.
@@ -41,7 +46,7 @@ Postman: choose **POST**, set `Authorization` to **Bearer Token**, use `http://l
 Expected success: `200 { "message": "PDF uploaded successfully", "assignment": { "id": 1, "pdfName": "brief.pdf" } }`.
 Missing file returns `400`; invalid PDF content returns `415`; files over 10 MB return `413`.
 
-Tests: `npm test` (allocation logic and plan validation, no database needed).
+Tests: `npm test` (allocation and PDF logic, mocked Gemini responses, plan validation, and transaction behavior; no live database or Gemini API needed).
 
 ## Important implementation notes
 - Passwords are hashed with bcrypt; passwords are never returned.
@@ -50,10 +55,9 @@ Tests: `npm test` (allocation logic and plan validation, no database needed).
 - Allocations are made on parent tasks and copied to their subtasks, preserving the same assignee.
 - Workload warnings compare allocated hours against the member's weekly capacity.
 - Re-planning is currently a transparent baseline date-shift heuristic. It is not yet AI/dependency-aware; integrate the chosen AI scheduling service before describing it as intelligent re-planning.
-- PDF parsing, rubric extraction and Gemini integration are not included in this backend starter. Add these behind a dedicated service and validate uploaded files before enabling uploads.
+- Gemini plan generation uses a backend-only API key and validates every response before saving it. Generated plans still require leader review.
 
 ## Suggested next steps
 1. Add integration tests for auth, team access, allocation and proposal approval.
-2. Add PDF upload + extraction and Gemini prompt/service layer for assignment breakdown.
-3. Improve workload calculations to account for date ranges and weekly scheduling windows.
-4. Add rate limiting, refresh-token strategy, audit logs and production secrets management before deployment.
+2. Improve workload calculations to account for date ranges and weekly scheduling windows.
+3. Add rate limiting, refresh-token strategy, audit logs and production secrets management before deployment.

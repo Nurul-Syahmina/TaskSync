@@ -10,7 +10,7 @@ and `/auth/login` needs `Authorization: Bearer <token>`. Errors look like `{ "er
 | Stage | Set by | Next feature may start |
 |---|---|---|
 | `created` | leader creates the assignment | Feature 1 (save the plan) |
-| `plan_generated` | `POST /assignments/:id/plan` | leader review and deadline |
+| `plan_generated` | `POST /assignments/:id/plan` or `/assignments/:id/plan/generate` | leader review and deadline |
 | `plan_approved` | `POST /assignments/:id/plan/approve` | Feature 2 (generate allocation) |
 | `allocation_proposed` | `POST /allocation/assignments/:id/generate` or a manual reassign | leader review |
 | `allocation_approved` | `POST /allocation/assignments/:id/approve` | Feature 3 (baseline schedule) |
@@ -32,6 +32,7 @@ Keep the token in the browser. A member who loses it cannot sign back in (name-o
 |---|---|---|
 | POST | `/assignments` | leader. `{ teamId, title, pdfName?, briefText?, deadline? }` |
 | POST | `/assignments/:id/pdf` | leader. `multipart/form-data` field `pdf`, PDF only, maximum 10 MB. Extracts selectable text into `assignments.brief_text` (200,000 character maximum), then stores one private PDF per assignment. A later successful upload replaces it. Encrypted, unreadable, blank, and scanned PDFs without selectable text are rejected; OCR is not supported. |
+| POST | `/assignments/:id/plan/generate` | leader. No body. Uses saved `brief_text` to ask Gemini for a plan, validates it, saves it transactionally, and returns `{ message, stage, parentTasks, plan }`. Only valid plans replace an earlier saved plan. |
 | POST | `/assignments/:id/plan` | leader. Saves the Gemini result (format below). Replaces any earlier plan. Allowed in `created` or `plan_generated` |
 | GET | `/assignments/:id` | `{ assignment, tasks, dependencies }` |
 | PATCH | `/assignments/:id` | leader. `{ title?, deadline? }`. Use this when Gemini finds no deadline |
@@ -51,7 +52,9 @@ Gemini result, sent as the body of `POST /assignments/:id/plan`:
   ]
 }
 ```
-Rules enforced (400 if broken): codes `T1`, `T2`, ... are unique; `dependsOn` only lists earlier tasks; every parent has 1 to 20 subtasks; hours are positive; `deadline` is `YYYY-MM-DD` or `null`.
+Rules enforced (400 if broken): codes `T1`, `T2`, ... are unique; `dependsOn` only lists earlier tasks; every parent has 1 to 20 subtasks; hours are positive; `deadline` is `YYYY-MM-DD` or `null`. Date-only deadlines mean 11:59:59 PM in Asia/Kuala_Lumpur; ISO date-times with explicit offsets retain their specified instant.
+
+Plan generation requires `GEMINI_API_KEY` in the backend environment. `GEMINI_MODEL` is optional and defaults to `gemini-3.5-flash-lite`. Empty brief text returns 400; brief text over 200,000 characters returns 413. Gemini provider failures return a safe service error, and malformed or invalid generated plans are rejected without changing the existing saved plan.
 
 ## Feature 2 (Member 1 logic, Member 2 screens)
 | Method | Path | Notes |
