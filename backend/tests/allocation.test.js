@@ -30,3 +30,73 @@ test("summarize flags a member over capacity after a manual reassignment", () =>
   const r = summarize({ 4: 60 }, cap, 60); // Amira has 48 h
   assert.ok(r.warnings.some((w) => w.includes("Amira is over capacity")));
 });
+
+test("explanations show workload before and after each task with candidate comparisons", () => {
+  const result = allocate(
+    [
+      { id: 1, code: "T1", title: "First task", estHours: 4 },
+      { id: 2, code: "T2", title: "Later task", estHours: 4 }
+    ],
+    [
+      { id: 1, name: "Alice", capacity: 20 },
+      { id: 2, name: "Bob", capacity: 10 }
+    ]
+  );
+
+  const firstTask = result.assignments.find((assignment) => assignment.taskId === 1);
+  const laterTask = result.assignments.find((assignment) => assignment.taskId === 2);
+  assert.equal(firstTask.memberName, "Alice");
+  assert.match(firstTask.explanation, /0 h before \+ 4 h task = 4 h of 20 h capacity \(20\.0% projected\)/);
+  assert.match(firstTask.explanation, /lowest projected utilisation among eligible members/i);
+  assert.match(firstTask.explanation, /Bob 40\.0%/);
+  assert.match(laterTask.explanation, /4 h before \+ 4 h task = 8 h of 20 h capacity \(40\.0% projected\)/);
+  assert.equal(result.summary.find((member) => member.memberId === 1).utilisation, 0.4);
+});
+
+test("candidate comparisons exclude zero-capacity members", () => {
+  const result = allocate(
+    [{ id: 1, code: "T1", title: "Research", estHours: 5 }],
+    [
+      { id: 1, name: "Unavailable", capacity: 0 },
+      { id: 2, name: "Alice", capacity: 10 },
+      { id: 3, name: "Bob", capacity: 20 }
+    ]
+  );
+
+  assert.equal(result.assignments[0].memberName, "Bob");
+  assert.match(result.assignments[0].explanation, /Alice 50\.0%/);
+  assert.doesNotMatch(result.assignments[0].explanation, /Unavailable/);
+});
+
+test("over-capacity explanation identifies the lowest projected utilisation without claiming most room", () => {
+  const result = allocate(
+    [{ id: 1, code: "T1", title: "Large task", estHours: 30 }],
+    [
+      { id: 1, name: "Alice", capacity: 10 },
+      { id: 2, name: "Bob", capacity: 20 }
+    ]
+  );
+
+  const explanation = result.assignments[0].explanation;
+  assert.equal(result.assignments[0].memberName, "Bob");
+  assert.match(explanation, /0 h before \+ 30 h task = 30 h of 20 h capacity \(150\.0% projected\)/);
+  assert.match(explanation, /lowest projected utilisation among eligible members/i);
+  assert.match(explanation, /projected workload exceeds capacity/i);
+  assert.match(explanation, /Alice 300\.0%/);
+  assert.doesNotMatch(explanation, /most room/i);
+});
+
+test("explanations stay within the database's 500-character column limit", () => {
+  const manyMembers = Array.from({ length: 25 }, (_, index) => ({
+    id: index + 1,
+    name: `${String(index + 1).padStart(2, "0")}-${"Long member name ".repeat(5)}`,
+    capacity: 20
+  }));
+  const result = allocate(
+    [{ id: 1, code: "T1", title: "Research", estHours: 4 }],
+    manyMembers
+  );
+
+  assert.ok(result.assignments[0].explanation.length <= 500);
+  assert.match(result.assignments[0].explanation, /eligible members had equal or higher utilisation/);
+});

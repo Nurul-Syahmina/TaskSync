@@ -4,7 +4,12 @@ const db = require("../src/config/db");
 const allocationRoutes = require("../src/routes/allocation");
 const toDeadline = require("../src/utils/deadline");
 
-async function requestAllocation(assignment) {
+async function requestAllocation(assignment, members = [{
+  id: 10,
+  name: "Ada",
+  weeklyHours: 10,
+  availability_set_at: new Date()
+}]) {
   const originalExecute = db.execute;
   const originalGetConnection = db.getConnection;
   const writes = [];
@@ -17,12 +22,7 @@ async function requestAllocation(assignment) {
       return [[{ ...assignment }], []];
     }
     if (sql.includes("FROM team_members tm JOIN users")) {
-      return [[{
-        id: 10,
-        name: "Ada",
-        weeklyHours: 10,
-        availability_set_at: new Date()
-      }], []];
+      return [members, []];
     }
     if (sql.includes("FROM tasks WHERE assignment_id")) {
       return [[
@@ -131,6 +131,50 @@ test("future deadline permits allocation proposal creation", async () => {
   assert.equal(result.body.stage, "allocation_proposed");
   assert.ok(result.writes.some((write) => typeof write === "object" && write.sql.startsWith("DELETE al FROM task_allocations")));
   assert.ok(result.writes.some((write) => typeof write === "object" && write.sql.startsWith("UPDATE assignments SET stage='allocation_proposed'")));
+  assert.equal(result.assignment.stage, "allocation_proposed");
+});
+
+test("all zero-capacity members cannot create an empty allocation proposal", async () => {
+  const assignment = makeAssignment(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000));
+  const members = [
+    { id: 10, name: "Ada", weeklyHours: 0, availability_set_at: new Date() },
+    { id: 11, name: "Bea", weeklyHours: 0, availability_set_at: new Date() }
+  ];
+  const result = await requestAllocation(assignment, members);
+
+  assert.equal(result.statusCode, 409);
+  assert.match(result.body.error, /set weekly availability above zero/i);
+  assert.deepEqual(result.writes, []);
+  assert.equal(result.getConnectionCalls, 0);
+  assert.equal(assignment.stage, "plan_approved");
+});
+
+test("zero-capacity members are skipped when another member has capacity", async () => {
+  const assignment = makeAssignment(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000));
+  const members = [
+    { id: 10, name: "Ada", weeklyHours: 0, availability_set_at: new Date() },
+    { id: 11, name: "Bea", weeklyHours: 10, availability_set_at: new Date() }
+  ];
+  const result = await requestAllocation(assignment, members);
+
+  assert.equal(result.statusCode, 201);
+  assert.equal(result.body.stage, "allocation_proposed");
+  assert.equal(result.body.assignments.length, 1);
+  assert.equal(result.body.assignments[0].memberId, 11);
+  assert.equal(result.body.summary.find((member) => member.memberId === 10).assignedHours, 0);
+  assert.ok(result.writes.some((write) => typeof write === "object" && write.sql.startsWith("UPDATE assignments SET stage='allocation_proposed'")));
+});
+
+test("allocation succeeds when member capacity is sufficient", async () => {
+  const assignment = makeAssignment(new Date(Date.now() + 14 * 24 * 60 * 60 * 1000));
+  const result = await requestAllocation(assignment, [
+    { id: 10, name: "Ada", weeklyHours: 5, availability_set_at: new Date() },
+    { id: 11, name: "Bea", weeklyHours: 5, availability_set_at: new Date() }
+  ]);
+
+  assert.equal(result.statusCode, 201);
+  assert.equal(result.body.assignments.length, 1);
+  assert.equal(result.body.warnings.length, 0);
   assert.equal(result.assignment.stage, "allocation_proposed");
 });
 

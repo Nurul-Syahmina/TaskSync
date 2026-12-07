@@ -59,7 +59,7 @@ Plan generation requires `GEMINI_API_KEY` in the backend environment. `GEMINI_MO
 ## Feature 2 (Member 1 logic, Member 2 screens)
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/allocation/assignments/:id/generate` | leader. Needs `plan_approved` and every member's availability (400 with `missing` names otherwise). Returns `{ stage, assignments, summary, warnings, totalWork, totalCap }` |
+| POST | `/allocation/assignments/:id/generate` | leader. Needs `plan_approved` and every member's availability (400 with `missing` names otherwise); returns 409 when no member has capacity before the deadline. Returns `{ stage, assignments, summary, warnings, totalWork, totalCap }` |
 | GET | `/allocation/assignments/:id` | any member. Same shape, from saved data |
 | POST | `/tasks/:parentTaskId/allocate` | leader manual reassign. `{ userId, allocatedHours }`. Before approval only |
 | POST | `/allocation/assignments/:id/approve` | leader. Moves to `allocation_approved` and sets `start_date` |

@@ -4,6 +4,7 @@ const db = require("../config/db");
 const asyncHandler = require("../utils/asyncHandler");
 const validate = require("../middleware/validation");
 const { getBlockingPrerequisites, getIncompleteSubtasks } = require("../services/taskReadiness");
+const { withCapacity } = require("../services/allocation");
 
 async function getAssignmentAccess(assignmentId, userId) {
   const [rows] = await db.execute(`
@@ -116,7 +117,8 @@ router.post("/:id/allocate", asyncHandler(async (req, res) => {
     allocatedHours: z.number().min(0).max(10000)
   }).parse(req.body);
   const [rows] = await db.execute(`
-    SELECT t.id, t.parent_task_id, a.id AS assignment_id, a.stage, a.team_id, tm.role AS actor_role,
+    SELECT t.id, t.parent_task_id, t.estimated_hours, a.id AS assignment_id, a.stage, a.team_id,
+           a.deadline, tm.role AS actor_role,
            member.user_id AS member_id, member.weekly_capacity_hours
     FROM tasks t JOIN assignments a ON a.id=t.assignment_id
     JOIN team_members tm ON tm.team_id=a.team_id AND tm.user_id=?
@@ -129,35 +131,29 @@ router.post("/:id/allocate", asyncHandler(async (req, res) => {
     return res.status(409).json({ error: `Manual reassignment is only allowed before the allocation is approved (stage: ${rows[0].stage})` });
   }
 
-  const [subtasks] = await db.execute("SELECT id FROM tasks WHERE parent_task_id=?", [req.params.id]);
-  const taskIds = [Number(req.params.id), ...subtasks.map(t => Number(t.id))];
-  const [existing] = await db.execute(`
-    SELECT COALESCE(SUM(al.allocated_hours),0) AS hours
-    FROM task_allocations al JOIN tasks t ON t.id=al.task_id
-    WHERE al.user_id=? AND t.assignment_id IN (
-      SELECT assignment_id FROM tasks WHERE id=?
-    ) AND al.task_id NOT IN (${taskIds.map(() => "?").join(",")})
-  `, [userId, req.params.id, ...taskIds]);
-  const already = Number(existing[0].hours || 0);
-  const [capacityRows] = await db.execute(
-    "SELECT weekly_capacity_hours FROM team_members WHERE team_id=? AND user_id=?",
-    [rows[0].team_id, userId]
+  const [subtasks] = await db.execute(
+    "SELECT id, estimated_hours FROM tasks WHERE parent_task_id=?",
+    [req.params.id]
   );
-  const capacity = Number(capacityRows[0].weekly_capacity_hours);
-  const [teamAssigned] = await db.execute(`
+  const taskIds = [Number(req.params.id), ...subtasks.map(t => Number(t.id))];
+  const [workloadRows] = await db.execute(`
     SELECT COALESCE(SUM(al.allocated_hours),0) AS hours
     FROM task_allocations al JOIN tasks t ON t.id=al.task_id
     JOIN assignments a ON a.id=t.assignment_id
-    WHERE a.team_id=? AND al.user_id=?
-  `, [rows[0].team_id, userId]);
-  const current = Number(teamAssigned[0].hours || 0);
-  const [hoursRows] = await db.execute(
-    `SELECT COALESCE(SUM(estimated_hours),0) AS hours FROM tasks WHERE id IN (${taskIds.map(() => "?").join(",")})`,
-    taskIds
-  );
-  const taskHours = Number(hoursRows[0].hours || 0);
+    WHERE al.user_id=? AND a.team_id=? AND t.parent_task_id IS NULL AND t.id<>?
+  `, [userId, rows[0].team_id, req.params.id]);
+  const current = Number(workloadRows[0].hours || 0);
+  const subtaskHours = subtasks.reduce((sum, task) => sum + Number(task.estimated_hours || 0), 0);
+  const taskHours = Number(rows[0].estimated_hours) || subtaskHours;
   const total = allocatedHours || taskHours;
-  const warning = current + total > capacity;
+  const weeklyCapacityHours = Number(rows[0].weekly_capacity_hours);
+  const capacity = withCapacity(
+    [{ id: userId, weeklyHours: weeklyCapacityHours }],
+    new Date(),
+    rows[0].deadline || new Date()
+  )[0].capacity;
+  const projectedHours = current + total;
+  const warning = projectedHours > capacity;
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
@@ -177,30 +173,54 @@ router.post("/:id/allocate", asyncHandler(async (req, res) => {
   finally { conn.release(); }
   res.json({
     message: "Task and subtasks allocated",
-    allocation: { userId, allocatedHours: total, currentHours: current, weeklyCapacityHours: capacity },
-    warning: warning ? "This allocation exceeds the member's weekly capacity. Leader review is recommended." : null
+    allocation: {
+      userId,
+      allocatedHours: total,
+      currentHours: current,
+      weeklyCapacityHours,
+      capacityHours: capacity,
+      projectedHours
+    },
+    warning: warning
+      ? "This allocation exceeds the member's capacity available before the assignment deadline. Leader review is recommended."
+      : null
   });
 }));
 
 router.get("/assignment/:assignmentId/workload", asyncHandler(async (req, res) => {
-  const [access] = await db.execute(`
-    SELECT a.team_id FROM assignments a JOIN team_members tm ON tm.team_id=a.team_id
+  const [assignmentRows] = await db.execute(`
+    SELECT a.team_id, a.deadline, a.start_date FROM assignments a JOIN team_members tm ON tm.team_id=a.team_id
     WHERE a.id=? AND tm.user_id=?
   `, [req.params.assignmentId, req.user.id]);
-  if (!access) return res.status(404).json({ error: "Assignment not found" });
+  if (!assignmentRows.length) return res.status(404).json({ error: "Assignment not found" });
+  const assignment = assignmentRows[0];
   const [rows] = await db.execute(`
     SELECT u.id AS user_id,u.name,tm.weekly_capacity_hours,
-      COALESCE(SUM(al.allocated_hours),0) AS allocated_hours
+      COALESCE((
+        SELECT SUM(al.allocated_hours)
+        FROM task_allocations al JOIN tasks t ON t.id=al.task_id
+        WHERE al.user_id=u.id AND t.assignment_id=? AND t.parent_task_id IS NULL
+      ),0) AS allocated_hours
     FROM team_members tm JOIN users u ON u.id=tm.user_id
-    LEFT JOIN task_allocations al ON al.user_id=u.id
-    LEFT JOIN tasks t ON t.id=al.task_id AND t.assignment_id=?
     WHERE tm.team_id=?
     GROUP BY u.id,u.name,tm.weekly_capacity_hours
     ORDER BY allocated_hours ASC
-  `, [req.params.assignmentId, access.team_id]);
-  res.json({ workload: rows.map(r => ({
-    ...r, remaining_hours: Math.max(0, Number(r.weekly_capacity_hours)-Number(r.allocated_hours))
-  })) });
+  `, [req.params.assignmentId, assignment.team_id]);
+  const members = withCapacity(rows.map((row) => ({
+    id: row.user_id,
+    weeklyHours: Number(row.weekly_capacity_hours)
+  })), new Date(), assignment.deadline || new Date());
+  res.json({ workload: rows.map((row, index) => {
+    const allocatedHours = Number(row.allocated_hours || 0);
+    const capacityHours = members[index].capacity;
+    return {
+      ...row,
+      weekly_capacity_hours: Number(row.weekly_capacity_hours),
+      allocated_hours: allocatedHours,
+      capacity_hours: capacityHours,
+      remaining_hours: Math.max(0, capacityHours - allocatedHours)
+    };
+  }) });
 }));
 
 router.post("/:id/progress", asyncHandler(async (req, res) => {

@@ -41,7 +41,13 @@ router.post("/assignments/:assignmentId/generate", asyncHandler(async (req, res)
 
   const { parents, subtasks } = await loadParents(a.id);
   if (!parents.length) return res.status(400).json({ error: "The plan has no tasks" });
-  const result = allocate(parents, withCapacity(members, new Date(), a.deadline));
+  const membersWithCapacity = withCapacity(members, new Date(), a.deadline);
+  if (!membersWithCapacity.some((member) => member.capacity > 0)) {
+    return res.status(409).json({
+      error: "No team members have available capacity before the assignment deadline. Ask at least one member to set weekly availability above zero, or update the deadline, before allocation can proceed."
+    });
+  }
+  const result = allocate(parents, membersWithCapacity);
 
   const conn = await db.getConnection();
   try {
