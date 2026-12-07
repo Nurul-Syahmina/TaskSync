@@ -31,6 +31,7 @@ Keep the token in the browser. A member who loses it cannot sign back in (name-o
 | Method | Path | Notes |
 |---|---|---|
 | POST | `/assignments` | leader. `{ teamId, title, pdfName?, briefText?, deadline? }` |
+| POST | `/assignments/:id/pdf` | leader. `multipart/form-data` field `pdf`, PDF only, maximum 10 MB. Stores one private PDF per assignment; a later upload replaces it. |
 | POST | `/assignments/:id/plan` | leader. Saves the Gemini result (format below). Replaces any earlier plan. Allowed in `created` or `plan_generated` |
 | GET | `/assignments/:id` | `{ assignment, tasks, dependencies }` |
 | PATCH | `/assignments/:id` | leader. `{ title?, deadline? }`. Use this when Gemini finds no deadline |

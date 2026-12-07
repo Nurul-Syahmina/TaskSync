@@ -6,6 +6,8 @@ const validate = require("../middleware/validation");
 const teamAccess = require("../middleware/teamAccess");
 const { getAssignmentAccess } = require("../utils/access");
 const checkPlan = require("../services/planValidation");
+const uploadPdf = require("../middleware/uploadPdf");
+const { validatePdf, safeOriginalName, saveAssignmentPdf } = require("../services/pdfUpload");
 
 // Accepts "2027-07-16" or a full ISO date-time. Date-only values mean the end of that day.
 const dateInput = z.string().refine((v) => !Number.isNaN(Date.parse(v)), "Invalid date");
@@ -35,6 +37,36 @@ router.post("/", validate(z.object({ body: z.object({
     "INSERT INTO assignments (team_id,title,pdf_name,brief_text,deadline,created_by) VALUES (?,?,?,?,?,?)",
     [teamId, title, pdfName || null, briefText || null, toDeadline(deadline), req.user.id]);
   res.status(201).json({ assignment: { id: result.insertId, teamId, title, stage: "created", deadline: deadline || null } });
+}));
+
+// Upload a private PDF to an existing assignment. Auth is mounted for this
+// entire router in app.js; only a team leader may replace the assignment brief.
+router.post("/:id/pdf", asyncHandler(async (req, res, next) => {
+  const id = z.coerce.number().int().positive().safeParse(req.params.id);
+  if (!id.success) return res.status(400).json({ error: "Invalid assignment ID" });
+  const assignment = await getAssignmentAccess(id.data, req.user.id);
+  if (!assignment) return res.status(404).json({ error: "Assignment not found" });
+  if (assignment.role !== "leader") return res.status(403).json({ error: "Group leader permission required" });
+
+  uploadPdf(req, res, async (error) => {
+    if (error) return next(error);
+    if (!req.file) return res.status(400).json({ error: 'PDF file is required in the "pdf" field.' });
+    if (!validatePdf(req.file.buffer)) {
+      return res.status(415).json({ error: "The uploaded file is not a valid PDF." });
+    }
+
+    const pdfName = safeOriginalName(req.file.originalname);
+    try {
+      await saveAssignmentPdf(id.data, req.file.buffer, () =>
+        db.execute("UPDATE assignments SET pdf_name=? WHERE id=?", [pdfName, id.data]));
+    } catch (saveError) {
+      return next(saveError);
+    }
+    res.status(200).json({
+      message: "PDF uploaded successfully",
+      assignment: { id: id.data, pdfName }
+    });
+  });
 }));
 
 router.get("/:id", asyncHandler(async (req, res) => {

@@ -28,6 +28,16 @@ See `docs/API_CONTRACT.md` for the full contract with request and response examp
 
 Flow: start or join a group, members submit availability, the plan is saved and approved, the allocation is generated and approved, then Feature 3.
 
+### Upload an assignment PDF
+1. Create an assignment with `POST /api/assignments` and keep the returned assignment ID.
+2. Send `POST /api/assignments/:id/pdf` with the leader's bearer token and a `multipart/form-data` field named `pdf` containing the PDF (10 MB maximum).
+3. The PDF is stored privately at `storage/assignments/assignment-<id>.pdf`; it is not served as a public static file. The database `pdf_name` column keeps the sanitized original filename. Uploading another PDF for the same assignment replaces the stored file.
+
+Postman: choose **POST**, set `Authorization` to **Bearer Token**, use `http://localhost:4000/api/assignments/<id>/pdf`, select **Body → form-data**, add key `pdf`, change its type to **File**, and select a PDF. Do not set the multipart `Content-Type` header manually; Postman adds its boundary.
+
+Expected success: `200 { "message": "PDF uploaded successfully", "assignment": { "id": 1, "pdfName": "brief.pdf" } }`.
+Missing file returns `400`; invalid PDF content returns `415`; files over 10 MB return `413`.
+
 Tests: `npm test` (allocation logic and plan validation, no database needed).
 
 ## Important implementation notes
