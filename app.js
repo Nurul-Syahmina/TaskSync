@@ -1068,3 +1068,37 @@ function rejectRevisedSchedule() {
     alert("Re-planning changes rejected. The original schedule remains unchanged.");
     backToSchedule();
 }
+
+function applyTaskSyncTheme(theme, persist = false) {
+    const activeTheme = theme === "dark" ? "dark" : "light";
+    document.documentElement.dataset.theme = activeTheme;
+    document.documentElement.style.colorScheme = activeTheme;
+
+    const toggle = document.getElementById("themeToggle");
+    const sunIcon = document.getElementById("themeSunIcon");
+    const moonIcon = document.getElementById("themeMoonIcon");
+    const toggleText = document.getElementById("themeToggleText");
+    if (sunIcon) sunIcon.hidden = activeTheme !== "light";
+    if (moonIcon) moonIcon.hidden = activeTheme !== "dark";
+    if (toggleText) toggleText.textContent = activeTheme === "dark" ? "Dark Mode" : "Light Mode";
+    if (toggle) {
+        toggle.setAttribute("aria-pressed", String(activeTheme === "dark"));
+        toggle.setAttribute("aria-label", `Current theme: ${activeTheme === "dark" ? "Dark" : "Light"} Mode. Activate to switch themes.`);
+        toggle.title = `Switch to ${activeTheme === "dark" ? "light" : "dark"} mode`;
+    }
+
+    if (persist) {
+        try {
+            localStorage.setItem("taskSyncTheme", activeTheme);
+        } catch (error) {
+            console.warn("Could not save the TaskSync theme preference.", error);
+        }
+    }
+}
+
+function toggleTheme() {
+    const currentTheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+    applyTaskSyncTheme(currentTheme === "dark" ? "light" : "dark", true);
+}
+
+applyTaskSyncTheme(document.documentElement.dataset.theme || "light");
