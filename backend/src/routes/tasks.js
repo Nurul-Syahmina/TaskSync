@@ -3,6 +3,7 @@ const { z } = require("zod");
 const db = require("../config/db");
 const asyncHandler = require("../utils/asyncHandler");
 const validate = require("../middleware/validation");
+const { getBlockingPrerequisites, getIncompleteSubtasks } = require("../services/taskReadiness");
 
 async function getAssignmentAccess(assignmentId, userId) {
   const [rows] = await db.execute(`
@@ -54,7 +55,7 @@ router.patch("/:id", asyncHandler(async (req, res) => {
   const b = allowed.parse(req.body);
   if (!Object.keys(b).length) return res.status(400).json({ error: "No task fields supplied" });
   const [rows] = await db.execute(`
-    SELECT t.id, a.team_id, tm.role, al.user_id
+    SELECT t.id, t.status, a.team_id, tm.role, al.user_id
     FROM tasks t JOIN assignments a ON a.id=t.assignment_id
     JOIN team_members tm ON tm.team_id=a.team_id AND tm.user_id=?
     LEFT JOIN task_allocations al ON al.task_id=t.id
@@ -64,6 +65,24 @@ router.patch("/:id", asyncHandler(async (req, res) => {
   const task = rows[0];
   if (task.role !== "leader" && Number(task.user_id) !== Number(req.user.id)) {
     return res.status(403).json({ error: "You cannot update this task" });
+  }
+  if (b.status === "done") {
+    const incompleteSubtasks = await getIncompleteSubtasks(req.params.id);
+    if (incompleteSubtasks.length) {
+      return res.status(409).json({
+        error: "A parent task cannot be marked done until all its subtasks are completed.",
+        incompleteSubtasks
+      });
+    }
+  }
+  if (b.status === "in_progress" && task.status !== "in_progress") {
+    const blockingPrerequisites = await getBlockingPrerequisites(req.params.id);
+    if (blockingPrerequisites.length) {
+      return res.status(409).json({
+        error: "This task cannot start until all prerequisite tasks are completed.",
+        blockingPrerequisites
+      });
+    }
   }
   const columns = { title:"title", description:"description", estimatedHours:"estimated_hours",
     startDate:"start_date", dueDate:"due_date", status:"status", priority:"priority" };
@@ -190,7 +209,7 @@ router.post("/:id/progress", asyncHandler(async (req, res) => {
     note: z.string().max(1000).optional()
   }).parse(req.body);
   const [rows] = await db.execute(`
-    SELECT t.id, al.user_id, tm.role FROM tasks t
+    SELECT t.id, t.status, al.user_id, tm.role FROM tasks t
     JOIN assignments a ON a.id=t.assignment_id
     JOIN team_members tm ON tm.team_id=a.team_id AND tm.user_id=?
     LEFT JOIN task_allocations al ON al.task_id=t.id
@@ -199,6 +218,24 @@ router.post("/:id/progress", asyncHandler(async (req, res) => {
   if (!rows.length) return res.status(404).json({ error: "Task not found" });
   if (rows[0].role !== "leader" && Number(rows[0].user_id) !== Number(req.user.id)) {
     return res.status(403).json({ error: "Only the assigned member or team leader can report progress" });
+  }
+  if (progressPercent === 100) {
+    const incompleteSubtasks = await getIncompleteSubtasks(req.params.id);
+    if (incompleteSubtasks.length) {
+      return res.status(409).json({
+        error: "A parent task cannot be marked done until all its subtasks are completed.",
+        incompleteSubtasks
+      });
+    }
+  }
+  if (progressPercent > 0 && progressPercent < 100 && rows[0].status !== "in_progress") {
+    const blockingPrerequisites = await getBlockingPrerequisites(req.params.id);
+    if (blockingPrerequisites.length) {
+      return res.status(409).json({
+        error: "This task cannot start until all prerequisite tasks are completed.",
+        blockingPrerequisites
+      });
+    }
   }
   const conn = await db.getConnection();
   try {
