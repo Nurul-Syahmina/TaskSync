@@ -137,3 +137,21 @@ CREATE TABLE IF NOT EXISTS replanning_proposals (
   CONSTRAINT fk_replan_reviewer FOREIGN KEY (reviewed_by) REFERENCES users(id),
   INDEX idx_replan_assignment_status (assignment_id, status)
 ) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS assignment_requirements (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  assignment_id BIGINT UNSIGNED NOT NULL,
+  requirement_text TEXT NOT NULL,
+  position INT NOT NULL DEFAULT 0,
+  CONSTRAINT fk_req_assignment FOREIGN KEY (assignment_id) REFERENCES assignments(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS grading_criteria (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  assignment_id BIGINT UNSIGNED NOT NULL,
+  criterion VARCHAR(255) NOT NULL,
+  weight_percent DECIMAL(5,2) NULL,
+  description TEXT NULL,
+  position INT NOT NULL DEFAULT 0,
+  CONSTRAINT fk_crit_assignment FOREIGN KEY (assignment_id) REFERENCES assignments(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
