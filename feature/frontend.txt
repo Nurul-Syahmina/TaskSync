@@ -1,0 +1,28 @@
+TaskSync Frontend Feature
+========================
+
+Purpose
+-------
+Provide a browser interface for university teams to create or join an assignment group, share availability, review task allocation, and track schedule changes.
+
+User-facing capabilities
+------------------------
+- Create a group with a name and group leader; generate an invitation code.
+- Join a group using its invitation code.
+- Collect and save each member's weekly availability.
+- Let the leader upload/select an assignment PDF and review a sample task breakdown.
+- Review task assignments, workload distribution, task progress, and proposed schedule changes.
+- Save prototype group data in browser LocalStorage.
+
+Implementation
+--------------
+- HTML: index.html
+- CSS: style.css
+- JavaScript: app.js
+- Open index.html in a browser or serve the project folder locally.
+
+Prototype limitations
+---------------------
+- Data is stored only in the current browser and is not shared across users or devices.
+- PDF selection is local; text extraction and AI processing are not implemented.
+- Assignment analysis and schedule behavior use prototype/sample data; no backend is connected.
