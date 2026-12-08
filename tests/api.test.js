@@ -6,7 +6,7 @@ const vm = require("node:vm");
 
 const apiSource = fs.readFileSync(path.join(__dirname, "..", "api.js"), "utf8");
 
-function createHarness({ fetch = async () => response({}), initialStorage = {}, FormDataClass } = {}) {
+function createHarness({ fetch = async () => response({}), initialStorage = {}, FormDataClass, location = { hostname: "localhost" }, apiBaseOverride } = {}) {
   const values = new Map(Object.entries(initialStorage));
   const localStorage = {
     getItem(key) { return values.has(key) ? values.get(key) : null; },
@@ -17,6 +17,8 @@ function createHarness({ fetch = async () => response({}), initialStorage = {}, 
     localStorage,
     fetch,
     console,
+    location,
+    ...(apiBaseOverride ? { TASKSYNC_API_BASE_URL: apiBaseOverride } : {}),
     ...(FormDataClass ? { FormData: FormDataClass } : {})
   };
   sandbox.window = sandbox;
@@ -42,7 +44,7 @@ const session = {
   team: { id: 9, name: "Design Team", role: "leader", inviteCode: "ABC234" }
 };
 
-test("public JSON requests use the default API URL and do not attach a token", async () => {
+test("local development requests use the local API URL and do not attach a token", async () => {
   let captured;
   const harness = createHarness({ fetch: async (url, options) => {
     captured = { url, options };
@@ -56,6 +58,23 @@ test("public JSON requests use the default API URL and do not attach a token", a
   assert.equal(captured.options.headers.Authorization, undefined);
   assert.deepEqual(JSON.parse(captured.options.body), { name: "Mina", groupName: "Design Team" });
   assert.equal(result.team.id, 9);
+});
+
+test("deployed frontend requests use the centralized Railway API URL", async () => {
+  let capturedUrl;
+  const harness = createHarness({
+    location: { hostname: "tasksync-demo.example" },
+    fetch: async (url) => { capturedUrl = url; return response({ status: "ok" }); }
+  });
+
+  await harness.api.get("/health", { auth: false });
+  assert.equal(capturedUrl, "https://tasksync-production-8388545b.up.railway.app/api/health");
+  assert.equal(harness.api.getBaseUrl(), "https://tasksync-production-8388545b.up.railway.app/api");
+});
+
+test("explicit API URL override remains available for local or preview environments", async () => {
+  const harness = createHarness({ apiBaseOverride: "https://preview-api.example/api/" });
+  assert.equal(harness.api.getBaseUrl(), "https://preview-api.example/api");
 });
 
 test("protected requests attach the stored bearer token and session state exposes leader status", async () => {

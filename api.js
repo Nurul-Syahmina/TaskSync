@@ -1,7 +1,10 @@
 (function attachTaskSyncApi(root) {
     "use strict";
 
-    const DEFAULT_API_BASE_URL = "http://localhost:4000/api";
+    const API_BASE_URLS = Object.freeze({
+        local: "http://localhost:4000/api",
+        production: "https://tasksync-production-8388545b.up.railway.app/api"
+    });
     const SESSION_STORAGE_KEY = "taskSyncAuthSession";
     const ALLOWED_METHODS = new Set(["GET", "POST", "PUT", "PATCH"]);
 
@@ -41,7 +44,12 @@
     let restorationPromise = null;
 
     function apiBaseUrl() {
-        return String(root.TASKSYNC_API_BASE_URL || DEFAULT_API_BASE_URL).replace(/\/+$/, "");
+        const explicitOverride = root.TASKSYNC_API_BASE_URL;
+        if (explicitOverride) return String(explicitOverride).replace(/\/+$/, "");
+
+        const hostname = String(root.location?.hostname || "").toLowerCase();
+        const isLocalDevelopment = ["localhost", "127.0.0.1", "::1"].includes(hostname);
+        return (isLocalDevelopment ? API_BASE_URLS.local : API_BASE_URLS.production).replace(/\/+$/, "");
     }
 
     function isFormData(value) {
