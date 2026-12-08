@@ -51,10 +51,14 @@
                         Bring your assignment, team and timeline into one clear workspace.
                         Plan tasks together, balance the workload and keep moving toward your deadline.
                     </p>
-                    <div class="buttons">
-                        <button class="primary-btn" onclick="showForm('create')">Create a Group</button>
-                        <button class="secondary-btn" onclick="showForm('join')">Join a Group</button>
+                    <div id="welcomeEntryActions" class="buttons welcome-entry-actions">
+                        <button class="primary-btn get-started-auth" type="button" onclick="showForm('auth')">Get Started</button>
                     </div>
+                    <div id="welcomeChoices" class="buttons welcome-choices hidden" aria-label="Choose a group action">
+                        <button class="primary-btn" type="button" onclick="showForm('create')">Create a Group</button>
+                        <button class="secondary-btn" type="button" onclick="showForm('join')">Join a Group</button>
+                    </div>
+                    <p id="welcomeAuthMessage" class="welcome-auth-message" role="status" aria-live="polite"></p>
                 </div>
 
                 <div class="landing-illustration" role="img" aria-label="Illustration of students planning an assignment together with a shared task board">
@@ -127,6 +131,68 @@
                     <span class="landing-feature-icon" aria-hidden="true">↻</span>
                     <div><h2>Automatic Re-planning</h2><p>Review schedule changes after a task delay is reported.</p></div>
                 </article>
+            </div>
+        </section>
+
+
+        <!-- Prototype account access -->
+        <section id="authScreen" class="auth-screen screen hidden" aria-label="TaskSync account access">
+            <button class="back-btn auth-back" type="button" onclick="showForm('home')">Back</button>
+            <div class="auth-brand-panel">
+                <div class="auth-brand-logo">Task<span>Sync</span>.</div>
+                <p class="auth-eyebrow">ACADEMIC TEAMWORK, IN SYNC</p>
+                <h1>Welcome to TaskSync</h1>
+                <h2>Plan together, achieve more.</h2>
+                <p class="auth-brand-copy">Manage your academic assignments, collaborate with your group and stay on track with your deadlines.</p>
+                <div class="auth-illustration" role="img" aria-label="Task board with assignment progress and a calendar">
+                    <svg viewBox="0 0 420 250" aria-hidden="true" focusable="false">
+                        <rect x="44" y="30" width="260" height="184" rx="22" fill="#e8ddff" stroke="#d4c2ff" stroke-width="2"/>
+                        <path d="M44 52a22 22 0 0 1 22-22h216a22 22 0 0 1 22 22v24H44z" fill="#bea4fb"/>
+                        <circle cx="70" cy="52" r="5" fill="#8055db"/><circle cx="89" cy="52" r="5" fill="#8055db"/><circle cx="108" cy="52" r="5" fill="#8055db"/>
+                        <rect x="66" y="94" width="216" height="34" rx="11" fill="#fff"/><circle cx="86" cy="111" r="9" fill="#71cf97"/><path d="m82 111 3 3 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/><rect x="104" y="105" width="105" height="7" rx="4" fill="#b79cf0"/><rect x="104" y="117" width="70" height="5" rx="3" fill="#e2d8f8"/>
+                        <rect x="66" y="140" width="216" height="34" rx="11" fill="#fff"/><circle cx="86" cy="157" r="9" fill="#8055db"/><path d="m82 157 3 3 6-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/><rect x="104" y="151" width="128" height="7" rx="4" fill="#b79cf0"/><rect x="104" y="163" width="78" height="5" rx="3" fill="#e2d8f8"/>
+                        <rect x="326" y="68" width="70" height="100" rx="16" fill="#fff" stroke="#e4d9fb" stroke-width="2"/><path d="M326 84a16 16 0 0 1 16-16h38a16 16 0 0 1 16 16v12h-70z" fill="#a987ef"/><path d="M343 60v18m36-18v18" stroke="#8055db" stroke-width="5" stroke-linecap="round"/><g fill="#e8ddfb"><rect x="340" y="108" width="12" height="12" rx="3"/><rect x="358" y="108" width="12" height="12" rx="3"/><rect x="376" y="108" width="12" height="12" rx="3"/><rect x="340" y="128" width="12" height="12" rx="3"/><rect x="358" y="128" width="12" height="12" rx="3" fill="#8055db"/><rect x="376" y="128" width="12" height="12" rx="3"/></g>
+                    </svg>
+                </div>
+                <div class="auth-brand-note"><span aria-hidden="true"></span>One team. One clear plan.</div>
+            </div>
+
+            <div class="auth-form-panel">
+                <div class="auth-mode-tabs" role="tablist" aria-label="Choose account action">
+                    <button id="loginTab" class="auth-mode-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="loginForm" onclick="setAuthMode('login')">Log In</button>
+                    <button id="signupTab" class="auth-mode-tab" type="button" role="tab" aria-selected="false" aria-controls="signupForm" onclick="setAuthMode('signup')">Sign Up</button>
+                </div>
+
+                <form id="loginForm" class="auth-form" onsubmit="return handleLogin(event)" novalidate>
+                    <h2>Welcome Back!</h2>
+                    <p class="auth-form-subtitle">Log in to continue managing your assignments.</p>
+                    <label for="loginEmail">Email Address</label>
+                    <input id="loginEmail" type="email" placeholder="you@example.com" autocomplete="email" required>
+                    <label for="loginPassword">Password</label>
+                    <div class="password-field"><input id="loginPassword" type="password" placeholder="Enter your password" autocomplete="current-password" required><button type="button" class="password-toggle" aria-label="Show password" title="Show password" onclick="togglePasswordVisibility('loginPassword', this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg></button></div>
+                    <div class="auth-form-options"><label class="auth-check"><input id="rememberMe" type="checkbox"> Remember Me</label><a href="#" onclick="showForgotPassword(event)">Forgot Password?</a></div>
+                    <button class="primary-btn auth-submit" type="submit">Log In</button>
+                    <p class="auth-switch-copy">Don't have an account? <button type="button" onclick="setAuthMode('signup')">Sign Up</button></p>
+                </form>
+
+                <form id="signupForm" class="auth-form hidden" onsubmit="return handleSignup(event)" novalidate>
+                    <h2>Create Your Account</h2>
+                    <p class="auth-form-subtitle">Join TaskSync and start organising your teamwork.</p>
+                    <label for="signupName">Full Name</label>
+                    <input id="signupName" type="text" placeholder="Your full name" autocomplete="name" required>
+                    <label for="signupEmail">Email Address</label>
+                    <input id="signupEmail" type="email" placeholder="you@example.com" autocomplete="email" required>
+                    <label for="signupPassword">Password</label>
+                    <div class="password-field"><input id="signupPassword" type="password" placeholder="At least 8 characters" autocomplete="new-password" required><button type="button" class="password-toggle" aria-label="Show password" title="Show password" onclick="togglePasswordVisibility('signupPassword', this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg></button></div>
+                    <label for="confirmPassword">Confirm Password</label>
+                    <div class="password-field"><input id="confirmPassword" type="password" placeholder="Re-enter your password" autocomplete="new-password" required><button type="button" class="password-toggle" aria-label="Show password" title="Show password" onclick="togglePasswordVisibility('confirmPassword', this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg></button></div>
+                    <p class="auth-password-hint">Use at least 8 characters.</p>
+                    <label class="auth-check auth-terms"><input id="acceptTerms" type="checkbox" required><span>I agree to the <a href="#" onclick="showTermsNotice(event)">Terms and Conditions</a>.</span></label>
+                    <button class="primary-btn auth-submit" type="submit">Create Account</button>
+                    <p class="auth-switch-copy">Already have an account? <button type="button" onclick="setAuthMode('login')">Log In</button></p>
+                </form>
+                <p id="authMessage" class="auth-message" role="status" aria-live="polite"></p>
+                <p class="auth-demo-note">Prototype only: demo accounts are saved in this browser and are not secure for real accounts.</p>
             </div>
         </section>
 

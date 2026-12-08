@@ -21,6 +21,7 @@ function navigateTo(screenId) {
     if (container) {
         container.classList.toggle("dashboard-active", screenId === "dashboardScreen");
         container.classList.toggle("form-active", isFormScreen);
+        container.classList.toggle("auth-active", screenId === "authScreen");
     }
 
     window.scrollTo(0, 0);
@@ -31,8 +32,149 @@ function showForm(type) {
         ? "createForm"
         : type === "join"
             ? "joinForm"
-            : "welcomeScreen";
+            : type === "auth"
+                ? "authScreen"
+                : "welcomeScreen";
+
+    if (type === "auth") {
+        setAuthMode("login");
+        const savedEmail = localStorage.getItem("taskSyncRememberEmail");
+        const emailInput = document.getElementById("loginEmail");
+        const rememberToggle = document.getElementById("rememberMe");
+        if (emailInput && savedEmail) emailInput.value = savedEmail;
+        if (rememberToggle) rememberToggle.checked = Boolean(savedEmail);
+    }
+
+    if (type === "home") {
+        document.getElementById("welcomeEntryActions")?.classList.remove("hidden");
+        document.getElementById("welcomeChoices")?.classList.add("hidden");
+        const message = document.getElementById("welcomeAuthMessage");
+        if (message) message.textContent = "";
+    }
+    if (type === "create" || type === "join") {
+        const savedName = localStorage.getItem("taskSyncUserName");
+        const nameField = document.getElementById(type === "create" ? "leaderName" : "memberName");
+        if (nameField && savedName && !nameField.value) nameField.value = savedName;
+    }
     navigateTo(screenId);
+}
+
+const DEMO_ACCOUNT_STORAGE_KEY = "taskSyncDemoAccounts";
+
+function getDemoAccounts() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(DEMO_ACCOUNT_STORAGE_KEY) || "[]");
+        return Array.isArray(saved) ? saved : [];
+    } catch (error) {
+        return [];
+    }
+}
+
+function setAuthMode(mode) {
+    const signupMode = mode === "signup";
+    document.getElementById("loginForm").classList.toggle("hidden", signupMode);
+    document.getElementById("signupForm").classList.toggle("hidden", !signupMode);
+    document.getElementById("loginTab").classList.toggle("is-active", !signupMode);
+    document.getElementById("signupTab").classList.toggle("is-active", signupMode);
+    document.getElementById("loginTab").setAttribute("aria-selected", String(!signupMode));
+    document.getElementById("signupTab").setAttribute("aria-selected", String(signupMode));
+    setAuthMessage("");
+}
+
+function setAuthMessage(message, type = "error") {
+    const output = document.getElementById("authMessage");
+    if (!output) return;
+    output.textContent = message;
+    output.classList.toggle("is-error", Boolean(message) && type === "error");
+    output.classList.toggle("is-success", Boolean(message) && type === "success");
+    output.classList.toggle("is-info", Boolean(message) && type === "info");
+}
+
+function isValidAuthEmail(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function finishAuthentication(user) {
+    const currentUser = { name: user.name, email: user.email };
+    localStorage.setItem("taskSyncCurrentUser", JSON.stringify(currentUser));
+    localStorage.setItem("taskSyncUserName", currentUser.name);
+    localStorage.setItem("taskSyncUserEmail", currentUser.email);
+
+    if (document.getElementById("rememberMe")?.checked) {
+        localStorage.setItem("taskSyncRememberEmail", currentUser.email);
+    } else {
+        localStorage.removeItem("taskSyncRememberEmail");
+    }
+
+    const message = document.getElementById("welcomeAuthMessage");
+    if (message) message.textContent = `Welcome, ${currentUser.name}. Choose Create a Group or Join a Group to continue.`;
+    document.getElementById("welcomeEntryActions")?.classList.add("hidden");
+    const choices = document.getElementById("welcomeChoices");
+    choices?.classList.remove("hidden");
+    navigateTo("welcomeScreen");
+}
+
+function handleLogin(event) {
+    event.preventDefault();
+    const email = document.getElementById("loginEmail").value.trim().toLowerCase();
+    const password = document.getElementById("loginPassword").value;
+    if (!email || !password) return setAuthMessage("Enter your email address and password."), false;
+    if (!isValidAuthEmail(email)) return setAuthMessage("Enter a valid email address."), false;
+
+    const accounts = getDemoAccounts();
+    const account = accounts.find(item => item.email === email && item.password === password);
+    if (!account) {
+        const emailExists = accounts.some(item => item.email === email);
+        setAuthMessage(emailExists ? "That password is incorrect. Please try again." : "No account is registered with this email. Please Sign Up first.");
+        return false;
+    }
+    finishAuthentication(account);
+    return false;
+}
+
+function handleSignup(event) {
+    event.preventDefault();
+    const name = document.getElementById("signupName").value.trim();
+    const email = document.getElementById("signupEmail").value.trim().toLowerCase();
+    const password = document.getElementById("signupPassword").value;
+    const confirmPassword = document.getElementById("confirmPassword").value;
+
+    if (!name || !email || !password || !confirmPassword) return setAuthMessage("Complete all fields to create your account."), false;
+    if (!isValidAuthEmail(email)) return setAuthMessage("Enter a valid email address."), false;
+    if (password.length < 8) return setAuthMessage("Your password must be at least 8 characters long."), false;
+    if (password !== confirmPassword) return setAuthMessage("The passwords do not match. Please try again."), false;
+    if (!document.getElementById("acceptTerms").checked) return setAuthMessage("Please agree to the Terms and Conditions to continue."), false;
+
+    const accounts = getDemoAccounts();
+    if (accounts.some(account => account.email === email)) return setAuthMessage("An account already exists with this email. Log in instead."), false;
+    const account = { name, email, password, createdAt: new Date().toISOString() };
+    accounts.push(account);
+    localStorage.setItem(DEMO_ACCOUNT_STORAGE_KEY, JSON.stringify(accounts));
+    finishAuthentication(account);
+    return false;
+}
+
+function togglePasswordVisibility(inputId, button) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    button.setAttribute("aria-label", `${show ? "Hide" : "Show"} password`);
+    button.title = `${show ? "Hide" : "Show"} password`;
+    button.classList.toggle("is-visible", show);
+    button.innerHTML = show
+        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/><path d="m4 4 16 16"/></svg>'
+        : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg>';
+}
+
+function showForgotPassword(event) {
+    event.preventDefault();
+    setAuthMessage("Password reset is not available for local demo accounts. Use the password registered in this browser.", "info");
+}
+
+function showTermsNotice(event) {
+    event.preventDefault();
+    setAuthMessage("Terms are for this local prototype demonstration only. No external service is used.", "info");
 }
 
 function backToJoinSuccess() {
