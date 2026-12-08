@@ -766,78 +766,37 @@
 
         <div class="schedule-title">
             <h2>Project Schedule</h2>
-            <p>Track task progress and planned completion.</p>
+            <p>Track progress and deadlines for your saved assignment tasks.</p>
+        </div>
+
+        <div class="schedule-assignment-picker">
+            <label for="scheduleAssignmentSelect">Assignment</label>
+            <select id="scheduleAssignmentSelect" onchange="selectFeature3Assignment(this.value)">
+                <option value="">Choose an assignment</option>
+            </select>
         </div>
 
         <div class="schedule-info">
             <h3>Project Information</h3>
             <div class="schedule-info-grid">
-                <p><span>Assignment</span><strong>Group Project</strong></p>
+                <p><span>Assignment</span><strong id="scheduleAssignmentTitle">Choose an assignment</strong></p>
                 <p><span>Final Deadline</span><strong id="scheduleDeadline">To be confirmed</strong></p>
-                <p><span>Schedule Type</span><strong id="scheduleType">Baseline Schedule</strong></p>
+                <p><span>Schedule Stage</span><strong id="scheduleType">—</strong></p>
             </div>
         </div>
 
+        <p id="scheduleFeedback" class="feature3-feedback" role="status" aria-live="polite" hidden></p>
+
         <div class="schedule-timeline">
             <h3>Task Timeline</h3>
-            <div class="schedule-task-grid">
-        <div class="assignment-task schedule-task">
-            <h3>01. Research</h3>
-            <p>Assigned Member: <span id="scheduleAssignee1">Awaiting approved allocation</span></p>
-            <p>Planned Duration: Day 1 – Day 2</p>
-
-            <label>Task Status</label>
-            <select id="status1">
-                <option>Not Started</option>
-                <option>In Progress</option>
-                <option>Completed</option>
-            </select>
-        </div>
-
-        <div class="assignment-task schedule-task">
-            <h3>02. UI/UX Design</h3>
-            <p>Assigned Member: <span id="scheduleAssignee2">Awaiting approved allocation</span></p>
-            <p>Planned Duration: Day 3 – Day 4</p>
-
-            <label>Task Status</label>
-            <select id="status2">
-                <option>Not Started</option>
-                <option>In Progress</option>
-                <option>Completed</option>
-            </select>
-        </div>
-
-        <div class="assignment-task schedule-task">
-            <h3>03. Development</h3>
-            <p>Assigned Member: <span id="scheduleAssignee3">Awaiting approved allocation</span></p>
-            <p>Planned Duration: <span id="developmentDuration">Day 5 – Day 8</span></p>
-
-            <label>Task Status</label>
-            <select id="status3">
-                <option>Not Started</option>
-                <option>In Progress</option>
-                <option>Completed</option>
-            </select>
-        </div>
-
-        <div class="assignment-task schedule-task">
-            <h3>04. Testing</h3>
-            <p>Assigned Member: <span id="scheduleAssignee4">Awaiting approved allocation</span></p>
-            <p>Planned Duration: <span id="testingDuration">Day 9 – Day 10</span></p>
-
-            <label>Task Status</label>
-            <select id="status4">
-                <option>Not Started</option>
-                <option>In Progress</option>
-                <option>Completed</option>
-            </select>
-        </div>
+            <div id="scheduleTaskGrid" class="schedule-task-grid" aria-live="polite">
+                <p class="schedule-empty-state">Choose an assignment to load its saved tasks.</p>
             </div>
         </div>
 
         <div class="schedule-actions">
-            <button class="primary-btn" type="button" onclick="saveScheduleProgress()">Save Progress</button>
             <button class="primary-btn" type="button" onclick="openReportDelay()">Report Delay</button>
+            <button class="secondary-btn" type="button" onclick="openReplanningScreen()">View Saved Proposals</button>
         </div>
     </div>
 </section>
@@ -845,50 +804,13 @@
 <!-- RE-PLANNING PROPOSAL SCREEN -->
 <section id="replanningScreen" class="upload-screen screen hidden" aria-labelledby="replanningTitle">
     <div class="upload-card replanning-card">
-        <button class="back-btn" type="button" onclick="backToSchedule()">Back</button>
+        <button class="back-btn" type="button" onclick="backToSchedule()">Back to Schedule</button>
         <span class="tag">RE-PLANNING PROPOSAL</span>
-        <h2 id="replanningTitle">Re-planning Proposal</h2>
-        <p class="replanning-intro">Review the proposed schedule changes caused by the reported delay.</p>
-
-        <section class="proposal-panel" aria-labelledby="delaySummaryTitle">
-            <h3 id="delaySummaryTitle">Delay Report Summary</h3>
-            <dl class="proposal-summary">
-                <div><dt>Delayed Task</dt><dd id="proposalTask">—</dd></div>
-                <div><dt>New Expected Completion Date</dt><dd id="proposalDate">—</dd></div>
-                <div><dt>Reason for Delay</dt><dd id="proposalReason">—</dd></div>
-            </dl>
-        </section>
-
-        <section class="proposal-panel" aria-labelledby="affectedTasksTitle">
-            <div class="proposal-heading-row">
-                <h3 id="affectedTasksTitle">Affected Tasks</h3>
-                <span class="demo-note">Sample schedule preview</span>
-            </div>
-            <div class="schedule-comparison">
-                <article class="comparison-task changed-task">
-                    <h4>Development <span class="changed-badge">Changed</span></h4>
-                    <div class="comparison-dates"><span><small>Original</small>Day 5–Day 8</span><span><small>Revised</small>Day 5–Day 10</span></div>
-                </article>
-                <article class="comparison-task changed-task">
-                    <h4>Testing <span class="changed-badge">Changed</span></h4>
-                    <div class="comparison-dates"><span><small>Original</small>Day 9–Day 10</span><span><small>Revised</small>Day 11–Day 12</span></div>
-                </article>
-            </div>
-        </section>
-
-        <section class="risk-panel" aria-live="polite">
-            <div><span class="risk-kicker">SCHEDULE RISK</span><p class="risk-caption">Based on the demo deadline of Day 14</p></div>
-            <strong id="scheduleRisk" class="risk-status risk-on-track">On Track</strong>
-        </section>
-
-        <section class="proposal-panel explanation-panel">
-            <h3>Explanation of Changes</h3>
-            <p id="changeExplanation">The reported delay extends Development by two days. Testing depends on Development, so it moves from Day 9–Day 10 to Day 11–Day 12. The sample revised schedule finishes two days before the Day 14 demo deadline.</p>
-        </section>
-
-        <div class="proposal-actions">
-            <button class="primary-btn" type="button" onclick="approveRevisedSchedule()">Approve Revised Schedule</button>
-            <button class="reject-btn" type="button" onclick="rejectRevisedSchedule()">Reject Changes</button>
+        <h2 id="replanningTitle">Saved Re-planning Proposals</h2>
+        <p id="replanningAssignmentTitle" class="replanning-intro">Choose an assignment from the Project Schedule to view its saved proposals.</p>
+        <p id="replanningFeedback" class="feature3-feedback" role="status" aria-live="polite" hidden></p>
+        <div id="replanningProposalList" class="replanning-proposal-list" aria-live="polite">
+            <p class="schedule-empty-state">No proposal data loaded.</p>
         </div>
     </div>
 </section>
@@ -898,40 +820,20 @@
     <div class="upload-card approved-schedule-card">
         <div class="approved-schedule-topline">
             <span class="tag">SCHEDULE UPDATE</span>
-            <span class="approved-badge"><span aria-hidden="true">✓</span> APPROVED</span>
+            <span class="approved-badge"><span aria-hidden="true">✓</span> <span id="approvedScheduleStatus">APPROVED</span></span>
         </div>
-        <h2 id="approvedScheduleTitle">Revised Schedule</h2>
-        <p class="approved-schedule-intro">The updated plan is ready for your team to follow.</p>
-
+        <h2 id="approvedScheduleTitle">Approved Re-planning Proposal</h2>
+        <p class="approved-schedule-intro">The backend has applied the approved due-date changes.</p>
         <div class="approved-summary">
-            <div><span>Schedule status</span><strong>Revised Schedule</strong></div>
-            <div><span>Sample project deadline</span><strong>Day 14</strong></div>
-            <div><span>Expected finish</span><strong>Day 12</strong></div>
+            <div><span>Proposal status</span><strong id="approvedScheduleDecision">approved</strong></div>
+            <div><span>Assignment deadline</span><strong id="approvedScheduleDeadline">—</strong></div>
+            <div><span>Latest changed due date</span><strong id="approvedScheduleExpectedFinish">—</strong></div>
         </div>
-
-        <h3 class="approved-timeline-title">Updated task timeline</h3>
-        <div class="approved-task-grid">
-            <article class="approved-task-card">
-                <span class="approved-task-number">01</span>
-                <div><h4>Research</h4><p>Member 1 · Day 1–Day 2</p></div>
-            </article>
-            <article class="approved-task-card">
-                <span class="approved-task-number">02</span>
-                <div><h4>UI/UX Design</h4><p>Member 1 · Day 3–Day 4</p></div>
-            </article>
-            <article class="approved-task-card approved-task-changed">
-                <span class="approved-task-number">03</span>
-                <div><h4>Development <span>Updated</span></h4><p>Member 1 · Day 5–Day 10</p></div>
-            </article>
-            <article class="approved-task-card approved-task-changed">
-                <span class="approved-task-number">04</span>
-                <div><h4>Testing <span>Updated</span></h4><p>Member 1 · Day 11–Day 12</p></div>
-            </article>
-        </div>
-
+        <h3 class="approved-timeline-title">Approved task date changes</h3>
+        <div id="approvedTaskGrid" class="approved-task-grid"></div>
         <div class="approved-schedule-footer">
-            <p>Changes are based on the submitted delay report and sample schedule data.</p>
-            <button class="back-btn" type="button" onclick="backToSchedule()">Back</button>
+            <p id="approvedScheduleFeedback" role="status">These changes were returned from the saved proposal.</p>
+            <button class="back-btn" type="button" onclick="backToSchedule()">Back to Schedule</button>
         </div>
     </div>
 </section>
@@ -961,7 +863,7 @@
         <div class="delay-fields-grid">
             <div class="form-group">
                 <label for="delayTask">Delayed task <span>Required</span></label>
-                <input type="text" id="delayTask" placeholder="e.g. Interface development" required>
+                <select id="delayTask" required disabled><option value="">Choose an assignment first</option></select>
             </div>
 
             <div class="form-group">
@@ -976,6 +878,13 @@
             <small>Include any detail that will help the team adjust dependent tasks.</small>
         </div>
 
+        <p id="delayReportFeedback" class="feature3-feedback" role="status" aria-live="polite" hidden></p>
+        <section id="delaySavedReportPanel" class="proposal-panel delay-saved-report" hidden>
+            <h3>Saved delay report</h3>
+            <p id="delaySavedReportSummary"></p>
+            <p>The backend saved this report. Generate a proposal using its returned report ID.</p>
+            <button id="generateReplanningProposalButton" class="primary-btn" type="button" onclick="generateReplanningProposal()" disabled>Generate Re-planning Proposal</button>
+        </section>
         <button class="primary-btn full-btn delay-submit-btn" type="button" onclick="submitDelayReport()">
             Submit Delay Report <span aria-hidden="true">→</span>
         </button>

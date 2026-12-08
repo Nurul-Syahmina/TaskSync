@@ -2,6 +2,15 @@
 let pendingAssignmentUpload = null;
 let currentAssignmentDetail = null;
 let currentPlanData = null;
+let taskSyncFeature3 = {
+    assignments: [],
+    assignmentId: null,
+    detail: null,
+    progressValues: new Map(),
+    expandedParentTaskIds: new Set(),
+    delayReport: null,
+    proposals: []
+};
 
 function navigateTo(screenId) {
     const nextScreen = document.getElementById(screenId);
@@ -1927,142 +1936,560 @@ async function approveAllocation() {
     }
 }
 
-function openSchedule() {
-    navigateTo("scheduleScreen");
+function setFeature3Feedback(elementId, message, isError = false) {
+    const element = document.getElementById(elementId);
+    if (!element) return;
+    element.textContent = message || "";
+    element.hidden = !message;
+    element.classList.toggle("is-error", isError);
+    element.setAttribute("role", isError ? "alert" : "status");
+}
 
-    const savedSchedule = JSON.parse(localStorage.getItem("taskSyncSchedule") || "null");
-    if (savedSchedule && savedSchedule.status === "Revised Schedule") {
-        document.getElementById("scheduleType").textContent = savedSchedule.status;
-        document.getElementById("developmentDuration").textContent = savedSchedule.development;
-        document.getElementById("testingDuration").textContent = savedSchedule.testing;
-    }
+function feature3ErrorMessage(error, fallback) {
+    const message = error?.message || fallback;
+    const blockers = [
+        ...(Array.isArray(error?.payload?.blockingPrerequisites) ? error.payload.blockingPrerequisites : []),
+        ...(Array.isArray(error?.payload?.incompleteSubtasks) ? error.payload.incompleteSubtasks : [])
+    ];
+    const blockerText = blockers.length
+        ? ` Blocking tasks: ${blockers.map(item => item.title || `Task ${item.id}`).join(", ")}.`
+        : "";
+    const warnings = Array.isArray(error?.payload?.warnings) ? error.payload.warnings.filter(Boolean) : [];
+    const warningText = warnings.length ? ` ${warnings.join(" ")}` : "";
+    return `${message}${blockerText}${warningText}`;
+}
 
-    const deadlineText = localStorage.getItem("taskSyncDeadline")
-        || localStorage.getItem("taskSyncAssignmentDeadline")
-        || savedSchedule?.deadline;
-    const deadlineElement = document.getElementById("scheduleDeadline");
-    if (deadlineElement) {
-        const deadlineDate = deadlineText ? new Date(`${String(deadlineText).slice(0, 10)}T00:00:00`) : null;
-        deadlineElement.textContent = deadlineDate && !Number.isNaN(deadlineDate.getTime())
-            ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(deadlineDate)
-            : "To be confirmed";
-    }
+function isFeature3DateOnly(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ""))) return false;
+    const [year, month, day] = value.split("-").map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    return year >= 1000 && date.getUTCFullYear() === year
+        && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
 
-    const allocation = getApprovedTaskAllocation();
-    const approved = Boolean(allocation);
-    for (let index = 0; index < 4; index += 1) {
-        const assignee = document.getElementById(`scheduleAssignee${index + 1}`);
-        if (!assignee) continue;
-        const assignment = approved ? allocation.assignments[index] : null;
-        assignee.textContent = assignment?.memberName || "Awaiting approved allocation";
+function feature3ParseChanges(value) {
+    if (Array.isArray(value)) return value;
+    if (typeof value !== "string") return [];
+    try {
+        const parsed = JSON.parse(value);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (error) {
+        return [];
     }
 }
 
-function backFromSchedule() {
-    navigateTo("dashboardScreen");
-}
-
-function saveScheduleProgress() {
-    const progress = {
-        research: document.getElementById("status1").value,
-        design: document.getElementById("status2").value,
-        development: document.getElementById("status3").value,
-        testing: document.getElementById("status4").value
+function feature3NormalizeProposal(proposal) {
+    if (!proposal) return null;
+    return {
+        ...proposal,
+        proposed_changes: proposal.proposed_changes ?? proposal.changes ?? []
     };
-
-    localStorage.setItem(
-        "taskSyncProgress",
-        JSON.stringify(progress)
-    );
-
-    alert("Task progress updated successfully!");
 }
 
+function feature3StatusLabel(status) {
+    return ({ todo: "Not started", in_progress: "In progress", blocked: "Blocked", done: "Completed" })[status] || status || "Unknown";
+}
+
+async function openSchedule() {
+    navigateTo("scheduleScreen");
+    const selector = document.getElementById("scheduleAssignmentSelect");
+    const taskGrid = document.getElementById("scheduleTaskGrid");
+    if (selector) selector.innerHTML = '<option value="">Loading assignments…</option>';
+    if (taskGrid) taskGrid.innerHTML = '<p class="schedule-empty-state">Loading saved tasks…</p>';
+    setFeature3Feedback("scheduleFeedback", "Loading your team assignments…");
+
+    const teamId = TaskSyncAuth?.team?.id;
+    if (!TaskSyncAuth?.isAuthenticated || teamId == null) {
+        setFeature3Feedback("scheduleFeedback", "Sign in to view assignment progress.", true);
+        if (selector) selector.innerHTML = '<option value="">Sign in required</option>';
+        return;
+    }
+
+    try {
+        const result = await TaskSyncAPI.get(`/assignments/team/${encodeURIComponent(teamId)}`);
+        taskSyncFeature3.assignments = Array.isArray(result?.assignments) ? result.assignments : [];
+        if (selector) {
+            selector.innerHTML = taskSyncFeature3.assignments.length
+                ? `<option value="">Choose an assignment</option>${taskSyncFeature3.assignments.map(item => `<option value="${escapeGroupText(item.id)}">${escapeGroupText(item.title || `Assignment ${item.id}`)} · ${escapeGroupText(item.stage || "created")}</option>`).join("")}`
+                : '<option value="">No assignments available</option>';
+        }
+        if (!taskSyncFeature3.assignments.length) {
+            if (taskGrid) taskGrid.innerHTML = '<p class="schedule-empty-state">Create an assignment before tracking task progress.</p>';
+            setFeature3Feedback("scheduleFeedback", "No assignments have been saved for this team.");
+            return;
+        }
+        const remembered = Number(currentAssignmentDetail?.assignment?.id)
+            || Number(localStorage.getItem("taskSyncFeature3AssignmentId"))
+            || Number(taskSyncFeature3.assignmentId);
+        const selected = taskSyncFeature3.assignments.find(item => Number(item.id) === remembered)
+            || (taskSyncFeature3.assignments.length === 1 ? taskSyncFeature3.assignments[0] : null);
+        if (selected && selector) {
+            selector.value = String(selected.id);
+            await selectFeature3Assignment(String(selected.id));
+        } else {
+            if (taskGrid) taskGrid.innerHTML = '<p class="schedule-empty-state">Choose an assignment to load its saved tasks.</p>';
+            setFeature3Feedback("Choose an assignment to view tasks, progress, and proposals.");
+        }
+    } catch (error) {
+        if (selector) selector.innerHTML = '<option value="">Could not load assignments</option>';
+        if (taskGrid) taskGrid.innerHTML = '<p class="schedule-empty-state">Saved tasks could not be loaded.</p>';
+        setFeature3Feedback("scheduleFeedback", error.message || "Could not load team assignments.", true);
+    }
+}
+
+async function selectFeature3Assignment(value) {
+    const assignmentId = Number(value);
+    if (!Number.isSafeInteger(assignmentId) || assignmentId <= 0) return;
+    const selected = taskSyncFeature3.assignments.find(item => Number(item.id) === assignmentId);
+    if (!selected) {
+        setFeature3Feedback("scheduleFeedback", "Choose an assignment returned by the server.", true);
+        return;
+    }
+    try { localStorage.setItem("taskSyncFeature3AssignmentId", String(assignmentId)); } catch (error) { /* selection is optional */ }
+    setFeature3Feedback("scheduleFeedback", "Loading saved task and proposal information…");
+    try {
+        await loadFeature3Assignment(assignmentId);
+        setFeature3Feedback("scheduleFeedback", "");
+    } catch (error) {
+        setFeature3Feedback("scheduleFeedback", error.message || "Could not load this assignment.", true);
+    }
+}
+
+async function loadFeature3Assignment(assignmentId) {
+    const previousId = taskSyncFeature3.assignmentId;
+    const detail = await TaskSyncAPI.get(`/assignments/${encodeURIComponent(assignmentId)}`);
+    if (!detail?.assignment || Number(detail.assignment.id) !== Number(assignmentId)) {
+        throw new Error("The server returned details for a different assignment.");
+    }
+    if (previousId !== Number(assignmentId)) {
+        taskSyncFeature3.progressValues = new Map();
+        taskSyncFeature3.expandedParentTaskIds = new Set();
+        taskSyncFeature3.delayReport = null;
+        taskSyncFeature3.proposals = [];
+    }
+    taskSyncFeature3.assignmentId = Number(assignmentId);
+    taskSyncFeature3.detail = detail;
+    currentAssignmentDetail = detail;
+    renderScheduleTasks();
+    renderDelayTaskOptions();
+    return detail;
+}
+
+function renderScheduleTasks() {
+    const detail = taskSyncFeature3.detail;
+    const assignment = detail?.assignment;
+    const grid = document.getElementById("scheduleTaskGrid");
+    if (!assignment || !grid) return;
+    const title = document.getElementById("scheduleAssignmentTitle");
+    const deadline = document.getElementById("scheduleDeadline");
+    const stage = document.getElementById("scheduleType");
+    if (title) title.textContent = assignment.title || "Untitled assignment";
+    if (deadline) deadline.textContent = formatAssignmentDeadline(assignment.deadline);
+    if (stage) stage.textContent = assignment.stage || "—";
+
+    const tasks = Array.isArray(detail.tasks) ? detail.tasks : [];
+    const parents = tasks.filter(task => task.parent_task_id == null);
+    const childrenByParent = new Map();
+    tasks.filter(task => task.parent_task_id != null).forEach(task => {
+        const parentId = String(task.parent_task_id);
+        if (!childrenByParent.has(parentId)) childrenByParent.set(parentId, []);
+        childrenByParent.get(parentId).push(task);
+    });
+    const renderTaskCard = (task, { isSubtask = false, taskNumber = "" } = {}) => {
+        const id = Number(task.id);
+        const status = String(task.status || "todo").toLowerCase();
+        const hasRecentValue = taskSyncFeature3.progressValues.has(id);
+        const value = hasRecentValue ? taskSyncFeature3.progressValues.get(id)
+            : status === "done" ? 100 : status === "todo" ? 0 : "";
+        const canReport = Boolean(TaskSyncAuth?.isLeader
+            || String(task.assigned_user_id) === String(TaskSyncAuth?.user?.id));
+        const dueDate = task.due_date ? formatAssignmentDeadline(task.due_date) : "Not set";
+        const assignee = task.assigned_user_name || "Unassigned";
+        const progressHint = hasRecentValue
+            ? "Last submitted percentage (this session)"
+            : status === "in_progress"
+                ? "Saved status is in progress; the API does not return the saved percentage."
+                : status === "done"
+                    ? "Completed status returned by the backend."
+                    : "Not started status returned by the backend.";
+        const taskKind = isSubtask ? "SUBTASK" : "PARENT TASK";
+        const recentProgressSummary = hasRecentValue
+            ? `<p class="schedule-progress-summary">Progress submitted this session: <strong>${value}%</strong></p>`
+            : "";
+        return `<article class="assignment-task schedule-task ${isSubtask ? "schedule-subtask-card" : "schedule-parent-card"}" data-task-id="${id}">
+            <div class="schedule-task-heading">
+                <div class="schedule-task-title-group">
+                    <span class="schedule-task-kind">${taskKind}</span>
+                    <div class="schedule-task-title-line"><span class="schedule-task-number">${taskNumber}</span><h3>${escapeGroupText(task.title || `Task ${id}`)}</h3></div>
+                </div>
+                <span class="schedule-task-status">${escapeGroupText(feature3StatusLabel(status))}</span>
+            </div>
+            <p>Assigned member: <span>${escapeGroupText(assignee)}</span></p>
+            <p>Estimated effort: <span>${task.estimated_hours == null ? "Not estimated" : `${escapeGroupText(task.estimated_hours)} h`}</span> · Deadline: <span>${escapeGroupText(dueDate)}</span></p>
+            ${recentProgressSummary}
+            <div class="schedule-progress-control">
+                <div class="schedule-progress-field">
+                    <label for="progressPercent${id}">Progress (%)</label>
+                    <input id="progressPercent${id}" type="number" min="0" max="100" step="1" inputmode="numeric" value="${value}" placeholder="${status === "in_progress" && !hasRecentValue ? "Not returned" : "0–100"}" ${canReport ? "" : "disabled"}>
+                    <small>${progressHint}</small>
+                </div>
+                <div class="schedule-progress-field">
+                    <label for="progressNote${id}">Progress note <span>(optional)</span></label>
+                    <textarea id="progressNote${id}" rows="2" maxlength="1000" placeholder="Add a short progress note" ${canReport ? "" : "disabled"}></textarea>
+                </div>
+                ${canReport ? "" : '<small class="schedule-permission-hint">Only the assigned member or team leader can report progress.</small>'}
+                <button class="primary-btn" type="button" onclick="saveScheduleProgress(${id})" ${canReport ? "" : "disabled"}>Save Progress</button>
+            </div>
+        </article>`;
+    };
+    const renderedParentIds = new Set(parents.map(task => String(task.id)));
+    const parentCards = parents.map((task, parentIndex) => {
+        const parentNumber = String(parentIndex + 1).padStart(2, "0");
+        const children = childrenByParent.get(String(task.id)) || [];
+        const expanded = taskSyncFeature3.expandedParentTaskIds.has(Number(task.id));
+        const disclosureId = `scheduleSubtasks${Number(task.id)}`;
+        const subtaskDisclosure = children.length ? `<div class="schedule-subtask-disclosure">
+            <button class="schedule-subtask-toggle" type="button" aria-expanded="${expanded}" aria-controls="${disclosureId}" onclick="toggleScheduleSubtasks(${Number(task.id)})">
+                <span>${children.length} subtask${children.length === 1 ? "" : "s"}</span><span class="schedule-subtask-chevron" aria-hidden="true"></span>
+            </button>
+            <div id="${disclosureId}" class="schedule-subtask-panel ${expanded ? "is-expanded" : ""}" aria-hidden="${!expanded}" ${expanded ? "" : "inert"}>
+                <div class="schedule-subtask-panel-inner"><div class="schedule-subtask-list" aria-label="Subtasks for ${escapeGroupText(task.title || `Task ${task.id}`)}">
+                    ${children.map((child, childIndex) => renderTaskCard(child, { isSubtask: true, taskNumber: `${parentNumber}.${childIndex + 1}` })).join("")}
+                </div></div>
+            </div>
+        </div>` : '<div class="schedule-subtask-disclosure"><span class="schedule-subtask-count">0 subtasks</span></div>';
+        return `<section class="schedule-task-group">${renderTaskCard(task, { taskNumber: parentNumber })}${subtaskDisclosure}</section>`;
+    });
+    // Keep every backend row visible if a malformed/incomplete response references a parent
+    // that was not included. Do not silently drop or re-parent those task records.
+    const ungroupedTasks = tasks.filter(task => task.parent_task_id != null && !renderedParentIds.has(String(task.parent_task_id)));
+    grid.innerHTML = tasks.length
+        ? `${parentCards.join("")}${ungroupedTasks.map((task, index) => `<section class="schedule-task-group schedule-unlinked-task"><p class="schedule-unlinked-note">Parent task is not included in the assignment response.</p>${renderTaskCard(task, { isSubtask: true, taskNumber: `?.${index + 1}` })}</section>`).join("")}`
+        : '<p class="schedule-empty-state">No saved tasks are available for this assignment.</p>';
+}
+
+function toggleScheduleSubtasks(parentTaskId) {
+    const parentId = Number(parentTaskId);
+    const tasks = Array.isArray(taskSyncFeature3.detail?.tasks) ? taskSyncFeature3.detail.tasks : [];
+    const hasSubtasks = tasks.some(task => Number(task.parent_task_id) === parentId);
+    if (!Number.isSafeInteger(parentId) || parentId <= 0 || !hasSubtasks) return;
+    if (taskSyncFeature3.expandedParentTaskIds.has(parentId)) {
+        taskSyncFeature3.expandedParentTaskIds.delete(parentId);
+    } else {
+        taskSyncFeature3.expandedParentTaskIds.add(parentId);
+    }
+    renderScheduleTasks();
+}
+
+function renderDelayTaskOptions() {
+    const select = document.getElementById("delayTask");
+    if (!select) return;
+    const parents = (Array.isArray(taskSyncFeature3.detail?.tasks) ? taskSyncFeature3.detail.tasks : [])
+        .filter(task => task.parent_task_id == null);
+    select.innerHTML = parents.length
+        ? `<option value="">Choose a parent task</option>${parents.map(task => `<option value="${escapeGroupText(task.id)}">${escapeGroupText(task.title || `Task ${task.id}`)}</option>`).join("")}`
+        : '<option value="">No parent tasks available</option>';
+    select.disabled = !parents.length;
+}
+
+async function saveScheduleProgress(taskId) {
+    const id = Number(taskId);
+    const task = taskSyncFeature3.detail?.tasks?.find(item => Number(item.id) === id);
+    if (!task || !Number.isSafeInteger(id) || id <= 0) {
+        setFeature3Feedback("scheduleFeedback", "Choose a saved task before updating progress.", true);
+        return;
+    }
+    const input = document.getElementById(`progressPercent${id}`);
+    const noteInput = document.getElementById(`progressNote${id}`);
+    const rawPercent = String(input?.value ?? "").trim();
+    const progressPercent = Number(rawPercent);
+    const note = String(noteInput?.value ?? "").trim();
+    if (!rawPercent || !Number.isInteger(progressPercent) || progressPercent < 0 || progressPercent > 100) {
+        setFeature3Feedback("scheduleFeedback", "Progress must be a whole number from 0 to 100.", true);
+        return;
+    }
+    if (note.length > 1000) {
+        setFeature3Feedback("scheduleFeedback", "Progress notes must be 1,000 characters or fewer.", true);
+        return;
+    }
+    const button = document.querySelector(`[onclick="saveScheduleProgress(${id})"]`);
+    if (button) button.disabled = true;
+    setFeature3Feedback("scheduleFeedback", "Saving progress…");
+    try {
+        const result = await TaskSyncAPI.post(`/tasks/${id}/progress`, { progressPercent, ...(note ? { note } : {}) });
+        taskSyncFeature3.progressValues.set(id, progressPercent);
+        try {
+            await loadFeature3Assignment(taskSyncFeature3.assignmentId);
+            setFeature3Feedback("scheduleFeedback", `${result?.message || "Progress recorded"}: ${progressPercent}% saved for ${task.title}.`);
+        } catch (error) {
+            renderScheduleTasks();
+            setFeature3Feedback("scheduleFeedback", `Progress was saved, but task details could not be refreshed: ${error.message || "request failed"}`, true);
+        }
+    } catch (error) {
+        setFeature3Feedback("scheduleFeedback", feature3ErrorMessage(error, "Could not save task progress."), true);
+    } finally {
+        if (button) button.disabled = false;
+    }
+}
 
 function openReportDelay() {
+    if (!taskSyncFeature3.assignmentId || !taskSyncFeature3.detail) {
+        openSchedule();
+        setFeature3Feedback("scheduleFeedback", "Choose an assignment before reporting a delay.");
+        return;
+    }
+    const panel = document.getElementById("delaySavedReportPanel");
+    const summary = document.getElementById("delaySavedReportSummary");
+    const generateButton = document.getElementById("generateReplanningProposalButton");
+    const report = taskSyncFeature3.delayReport;
+    const parentTask = report && taskSyncFeature3.detail.tasks.find(task => Number(task.id) === Number(report.taskId));
+    if (panel) panel.hidden = !report;
+    if (summary && report) summary.textContent = `Report #${report.id}: ${parentTask?.title || `Task ${report.taskId}`} — ${formatAssignmentDeadline(report.newDueDate)}.`;
+    if (generateButton) generateButton.disabled = !report;
+    renderDelayTaskOptions();
     navigateTo("reportDelayScreen");
+    setFeature3Feedback("delayReportFeedback", "");
 }
 
 function backToSchedule() {
+    if (taskSyncFeature3.detail) renderScheduleTasks();
     navigateTo("scheduleScreen");
 }
 
-function submitDelayReport() {
-    const task = document.getElementById("delayTask").value.trim();
-    const date = document.getElementById("newCompletionDate").value;
-    const reason = document.getElementById("delayReason").value.trim();
-
-    if (!task || !date || !reason) {
-        alert("Please complete all fields.");
-        return;
-    }
-
-    const report = {
-        task: task,
-        newCompletionDate: date,
-        reason: reason,
-        status: "Pending Leader Review",
-        submittedAt: new Date().toISOString()
-    };
-
-    localStorage.setItem("taskSyncDelayReport", JSON.stringify(report));
-    openReplanningScreen();
+function backFromSchedule() {
+    backToDashboard();
 }
 
-function openReplanningScreen() {
-    const report = JSON.parse(localStorage.getItem("taskSyncDelayReport") || "null");
-    if (!report) {
-        alert("Submit a delay report before reviewing a proposal.");
+async function submitDelayReport() {
+    const assignmentId = Number(taskSyncFeature3.assignmentId);
+    const taskId = Number(document.getElementById("delayTask")?.value);
+    const newDueDate = String(document.getElementById("newCompletionDate")?.value || "").trim();
+    const reason = String(document.getElementById("delayReason")?.value || "").trim();
+    const parentTask = taskSyncFeature3.detail?.tasks?.find(task =>
+        Number(task.id) === taskId && task.parent_task_id == null);
+
+    if (!Number.isSafeInteger(assignmentId) || assignmentId <= 0 || !parentTask) {
+        setFeature3Feedback("delayReportFeedback", "Choose a saved parent task from the selected assignment.", true);
         return;
     }
+    if (!isFeature3DateOnly(newDueDate)) {
+        setFeature3Feedback("delayReportFeedback", "Enter a valid calendar date in YYYY-MM-DD format.", true);
+        return;
+    }
+    if (!reason) {
+        setFeature3Feedback("delayReportFeedback", "Enter a reason for the delay.", true);
+        return;
+    }
+    if (reason.length > 500) {
+        setFeature3Feedback("delayReportFeedback", "The delay reason must be 500 characters or fewer.", true);
+        return;
+    }
+    const oldDueDate = parentTask.due_date ? String(parentTask.due_date).slice(0, 10) : "";
+    if (oldDueDate && newDueDate <= oldDueDate) {
+        setFeature3Feedback("delayReportFeedback", "The proposed due date must be later than the task's current due date.", true);
+        return;
+    }
+    const button = document.querySelector(".delay-submit-btn");
+    if (button) button.disabled = true;
+    setFeature3Feedback("delayReportFeedback", "Saving delay report…");
+    try {
+        const result = await TaskSyncAPI.post(
+            `/replanning/assignments/${assignmentId}/delay-reports`,
+            { taskId, newDueDate, reason }
+        );
+        const report = result?.delayReport;
+        if (!report || !Number.isSafeInteger(Number(report.id)) || Number(report.id) <= 0) {
+            throw new Error("The backend did not return the saved delay report ID.");
+        }
+        taskSyncFeature3.delayReport = report;
+        const panel = document.getElementById("delaySavedReportPanel");
+        const summary = document.getElementById("delaySavedReportSummary");
+        const generateButton = document.getElementById("generateReplanningProposalButton");
+        if (panel) panel.hidden = false;
+        if (summary) summary.textContent = `Report #${report.id}: ${parentTask.title} — ${formatAssignmentDeadline(report.newDueDate)}.`;
+        if (generateButton) generateButton.disabled = false;
+        setFeature3Feedback("delayReportFeedback", `Delay report #${report.id} was saved. You can now generate a proposal from this returned report ID.`);
+    } catch (error) {
+        setFeature3Feedback("delayReportFeedback", error.message || "Could not save the delay report.", true);
+    } finally {
+        if (button) button.disabled = false;
+    }
+}
 
-    document.getElementById("proposalTask").textContent = report.task;
-    document.getElementById("proposalReason").textContent = report.reason;
+async function generateReplanningProposal() {
+    const assignmentId = Number(taskSyncFeature3.assignmentId);
+    const report = taskSyncFeature3.delayReport;
+    if (!Number.isSafeInteger(assignmentId) || assignmentId <= 0
+        || !report || Number(report.assignmentId) !== assignmentId
+        || !Number.isSafeInteger(Number(report.id)) || Number(report.id) <= 0) {
+        setFeature3Feedback("delayReportFeedback", "Submit a delay report and use its returned backend ID before generating a proposal.", true);
+        return;
+    }
+    const button = document.getElementById("generateReplanningProposalButton");
+    if (button) button.disabled = true;
+    setFeature3Feedback("delayReportFeedback", "Generating a dependency-aware proposal…");
+    try {
+        const result = await TaskSyncAPI.post(
+            `/replanning/assignments/${assignmentId}/proposals`,
+            { delayReportId: Number(report.id) }
+        );
+        if (!result?.proposal || !Number.isSafeInteger(Number(result.proposal.id))) {
+            throw new Error("The backend did not return the saved proposal.");
+        }
+        taskSyncFeature3.latestGeneratedProposalId = Number(result.proposal.id);
+        const retrieved = await openReplanningScreen();
+        if (!retrieved) {
+            taskSyncFeature3.proposals = [
+                feature3NormalizeProposal({ ...result.proposal, reason: report.reason }),
+                ...(taskSyncFeature3.proposals || []).filter(item => Number(item.id) !== Number(result.proposal.id))
+            ];
+            renderReplanningProposals();
+            setFeature3Feedback("replanningFeedback", `Proposal #${result.proposal.id} was saved. The proposal list could not be refreshed, so the generated response is shown.`, true);
+        } else {
+            setFeature3Feedback("replanningFeedback", `Proposal #${result.proposal.id} was generated and retrieved from the backend.`);
+        }
+    } catch (error) {
+        setFeature3Feedback("delayReportFeedback", feature3ErrorMessage(error, "Could not generate a re-planning proposal."), true);
+        if (button) button.disabled = false;
+    }
+}
 
-    const date = new Date(`${report.newCompletionDate}T00:00:00`);
-    document.getElementById("proposalDate").textContent = Number.isNaN(date.getTime())
-        ? report.newCompletionDate
-        : new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(date);
-
-    const revisedFinishDay = 12;
-    const demoDeadlineDay = 14;
-    const daysBeforeDeadline = demoDeadlineDay - revisedFinishDay;
-    const risk = daysBeforeDeadline > 1
-        ? { label: "On Track", className: "risk-on-track" }
-        : daysBeforeDeadline >= 0
-            ? { label: "Tight", className: "risk-tight" }
-            : { label: "At Risk", className: "risk-at-risk" };
-    const riskElement = document.getElementById("scheduleRisk");
-    riskElement.textContent = risk.label;
-    riskElement.className = `risk-status ${risk.className}`;
-
+async function openReplanningScreen() {
     navigateTo("replanningScreen");
+    const list = document.getElementById("replanningProposalList");
+    if (list) list.innerHTML = '<p class="schedule-empty-state">Loading saved proposals…</p>';
+    const assignmentId = Number(taskSyncFeature3.assignmentId);
+    if (!Number.isSafeInteger(assignmentId) || assignmentId <= 0) {
+        if (list) list.innerHTML = '<p class="schedule-empty-state">Choose an assignment on the Project Schedule first.</p>';
+        setFeature3Feedback("replanningFeedback", "No assignment is selected. Open the Project Schedule and choose one first.", true);
+        return false;
+    }
+    const assignmentTitle = document.getElementById("replanningAssignmentTitle");
+    if (assignmentTitle) assignmentTitle.textContent = taskSyncFeature3.detail?.assignment?.title || `Assignment ${assignmentId}`;
+    setFeature3Feedback("replanningFeedback", "Loading saved proposals…");
+    try {
+        const result = await TaskSyncAPI.get(`/replanning/assignments/${assignmentId}/proposals`);
+        taskSyncFeature3.proposals = Array.isArray(result?.proposals) ? result.proposals : [];
+        renderReplanningProposals();
+        setFeature3Feedback("replanningFeedback", taskSyncFeature3.proposals.length
+            ? `${taskSyncFeature3.proposals.length} saved proposal(s) loaded.`
+            : "No saved proposals exist for this assignment yet.");
+        return true;
+    } catch (error) {
+        if (list) list.innerHTML = '<p class="schedule-empty-state">Saved proposals could not be loaded.</p>';
+        setFeature3Feedback("replanningFeedback", error.message || "Could not load saved proposals.", true);
+        return false;
+    }
 }
 
-function approveRevisedSchedule() {
-    const schedule = {
-        status: "Revised Schedule",
-        development: "Day 5 – Day 10",
-        testing: "Day 11 – Day 12",
-        approvedAt: new Date().toISOString()
-    };
-    localStorage.setItem("taskSyncSchedule", JSON.stringify(schedule));
-    localStorage.setItem("taskSyncDelayReport", JSON.stringify({
-        ...JSON.parse(localStorage.getItem("taskSyncDelayReport") || "{}"),
-        status: "Approved"
-    }));
-    localStorage.setItem("taskSyncDelayReportStatus", "Approved");
-    document.getElementById("scheduleType").textContent = schedule.status;
-    document.getElementById("developmentDuration").textContent = schedule.development;
-    document.getElementById("testingDuration").textContent = schedule.testing;
-    alert("Revised schedule approved successfully.");
-    navigateTo("approvedScheduleScreen");
+function renderReplanningProposals() {
+    const list = document.getElementById("replanningProposalList");
+    if (!list) return;
+    const proposals = taskSyncFeature3.proposals || [];
+    if (!proposals.length) {
+        list.innerHTML = '<p class="schedule-empty-state">No re-planning proposals have been saved for this assignment.</p>';
+        return;
+    }
+    list.innerHTML = proposals.map(proposal => {
+        const changes = feature3ParseChanges(proposal.proposed_changes);
+        const proposalId = Number(proposal.id);
+        const status = String(proposal.status || "unknown").toLowerCase();
+        const changeMarkup = changes.length ? changes.map(change => {
+            const previousDate = change.previousDueDate ? formatAssignmentDeadline(change.previousDueDate) : "Not set";
+            const proposedDate = change.proposedDueDate ? formatAssignmentDeadline(change.proposedDueDate) : "Not set";
+            const evidence = [
+                `Progress: ${change.progressPercent == null ? "Not reported" : `${change.progressPercent}%`}`,
+                `Remaining: ${change.remainingHours == null ? "Not available" : `${change.remainingHours} h`}`,
+                Array.isArray(change.affectedBy) && change.affectedBy.length
+                    ? `Affected by task(s): ${change.affectedBy.join(", ")}`
+                    : "No upstream task listed"
+            ].join(" · ");
+            return `<article class="replanning-change-card">
+                <div class="replanning-change-title"><h4>${escapeGroupText(change.title || `Task ${change.taskId}`)}</h4><span>${escapeGroupText(previousDate)} → ${escapeGroupText(proposedDate)}</span></div>
+                <p>${escapeGroupText(change.reason || "")}</p>
+                <small>${escapeGroupText(evidence)}</small>
+            </article>`;
+        }).join("") : '<p class="schedule-empty-state">This saved proposal contains no date changes.</p>';
+        const reviewActions = TaskSyncAuth?.isLeader && status === "pending"
+            ? `<div class="proposal-actions"><button class="primary-btn" type="button" onclick="reviewReplanningProposal(${proposalId}, 'approved')">Approve Changes</button><button class="reject-btn" type="button" onclick="reviewReplanningProposal(${proposalId}, 'rejected')">Reject Changes</button></div>`
+            : "";
+        return `<section class="saved-replanning-proposal" data-proposal-id="${proposalId}">
+            <div class="saved-proposal-header"><div><h3>Proposal #${proposalId}</h3><p>${escapeGroupText(proposal.reason || "No proposal reason provided")}</p></div><span class="proposal-status-badge proposal-status-${escapeGroupText(status)}">${escapeGroupText(status)}</span></div>
+            <div class="replanning-change-list">${changeMarkup}</div>
+            ${reviewActions}
+        </section>`;
+    }).join("");
 }
 
-function rejectRevisedSchedule() {
-    localStorage.setItem("taskSyncDelayReportStatus", "Rejected");
-    alert("Re-planning changes rejected. The original schedule remains unchanged.");
-    backToSchedule();
+async function reviewReplanningProposal(proposalId, decision) {
+    const id = Number(proposalId);
+    const proposal = taskSyncFeature3.proposals.find(item => Number(item.id) === id);
+    if (!TaskSyncAuth?.isLeader) {
+        setFeature3Feedback("replanningFeedback", "Only the team leader can review proposals.", true);
+        return;
+    }
+    if (!proposal || String(proposal.status).toLowerCase() !== "pending"
+        || !["approved", "rejected"].includes(decision)) {
+        setFeature3Feedback("replanningFeedback", "Choose a saved pending proposal and a valid review decision.", true);
+        return;
+    }
+    const prompt = decision === "approved"
+        ? "Approve this proposal and apply its due-date changes?"
+        : "Reject this proposal? The task due dates will remain unchanged.";
+    if (!window.confirm(prompt)) return;
+
+    setFeature3Feedback("replanningFeedback", `${decision === "approved" ? "Approving" : "Rejecting"} proposal #${id}…`);
+    let result;
+    try {
+        result = await TaskSyncAPI.patch(`/replanning/proposals/${id}/review`, { decision });
+    } catch (error) {
+        setFeature3Feedback("replanningFeedback", error.message || `Could not ${decision} the proposal.`, true);
+        return;
+    }
+
+    const assignmentId = taskSyncFeature3.assignmentId;
+    let taskRefreshError = null;
+    if (assignmentId) {
+        try { await loadFeature3Assignment(assignmentId); }
+        catch (error) { taskRefreshError = error; }
+    }
+    const listRefreshed = await openReplanningScreen();
+    const reviewed = taskSyncFeature3.proposals.find(item => Number(item.id) === id)
+        || feature3NormalizeProposal({ ...proposal, status: result?.status || decision });
+    const actualStatus = result?.status || reviewed.status || decision;
+    if (decision === "approved") {
+        renderApprovedSchedule(reviewed, actualStatus);
+        navigateTo("approvedScheduleScreen");
+        if (taskRefreshError) {
+            setFeature3Feedback("approvedScheduleFeedback", `Proposal ${actualStatus}; task detail refresh failed: ${taskRefreshError.message || "request failed"}`, true);
+        }
+    } else if (!listRefreshed) {
+        setFeature3Feedback("replanningFeedback", `Proposal ${actualStatus}. The backend review succeeded, but the saved proposal list could not be refreshed.`, true);
+    } else {
+        setFeature3Feedback("replanningFeedback", `Proposal #${id} status: ${actualStatus}.`);
+    }
+}
+
+function renderApprovedSchedule(proposal, status = "approved") {
+    const changes = feature3ParseChanges(proposal?.proposed_changes);
+    const decision = document.getElementById("approvedScheduleDecision");
+    const badge = document.getElementById("approvedScheduleStatus");
+    const deadline = document.getElementById("approvedScheduleDeadline");
+    const latest = document.getElementById("approvedScheduleExpectedFinish");
+    const list = document.getElementById("approvedTaskGrid");
+    const feedback = document.getElementById("approvedScheduleFeedback");
+    if (decision) decision.textContent = status;
+    if (badge) badge.textContent = status.toUpperCase();
+    if (deadline) deadline.textContent = formatAssignmentDeadline(taskSyncFeature3.detail?.assignment?.deadline);
+    const dates = changes.map(change => String(change.proposedDueDate || "")).filter(Boolean).sort();
+    if (latest) latest.textContent = dates.length ? formatAssignmentDeadline(dates[dates.length - 1]) : "No changed date";
+    if (list) list.innerHTML = changes.length ? changes.map(change => `<article class="approved-task-card approved-task-changed">
+        <span class="approved-task-number">↗</span>
+        <div><h4>${escapeGroupText(change.title || `Task ${change.taskId}`)}</h4>
+        <p>${escapeGroupText(change.previousDueDate ? formatAssignmentDeadline(change.previousDueDate) : "No previous date")} → ${escapeGroupText(change.proposedDueDate ? formatAssignmentDeadline(change.proposedDueDate) : "No proposed date")}</p>
+        <small>${escapeGroupText(change.reason || "")}</small></div>
+    </article>`).join("") : '<p class="schedule-empty-state">This proposal contains no changed task dates.</p>';
+    if (feedback) feedback.textContent = `Proposal #${proposal?.id} status: ${status}.`;
 }
 
 function applyTaskSyncTheme(theme, persist = false) {

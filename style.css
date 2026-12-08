@@ -7496,6 +7496,398 @@ body:has(#allocationScreen:not(.hidden)) > .container {
     }
 }
 
+/* Backend-connected progress and re-planning screens */
+#scheduleScreen .schedule-assignment-picker {
+    display: grid;
+    grid-template-columns: minmax(110px, auto) minmax(0, 1fr);
+    align-items: center;
+    gap: 8px 12px;
+    min-width: 0;
+}
+
+#scheduleScreen .schedule-assignment-picker label,
+#scheduleScreen .schedule-progress-control label {
+    color: var(--body-text);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+#scheduleScreen .schedule-assignment-picker select,
+#scheduleScreen .schedule-progress-control input,
+#scheduleScreen .schedule-progress-control textarea,
+#reportDelayScreen #delayTask {
+    width: 100%;
+    min-width: 0;
+    min-height: 38px;
+    padding: 8px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 9px;
+    color: var(--heading-text);
+    background: var(--white-card);
+    font: inherit;
+}
+
+#scheduleScreen .schedule-task-grid {
+    grid-auto-rows: minmax(0, auto);
+    align-content: start;
+    align-items: start;
+}
+
+#scheduleScreen .schedule-task-group {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    min-width: 0;
+}
+
+#scheduleScreen .schedule-task {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 14px;
+    border: 1px solid var(--border-color);
+    background: var(--white-card);
+}
+
+#scheduleScreen .schedule-task.schedule-parent-card {
+    border-left: 3px solid var(--primary-purple);
+    background: var(--white-card);
+}
+
+#scheduleScreen .schedule-task-title-group {
+    display: grid !important;
+    justify-items: start;
+    gap: 4px !important;
+    min-width: 0;
+}
+
+#scheduleScreen .schedule-task-kind {
+    display: inline-flex;
+    align-items: center;
+    min-height: 20px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    color: var(--primary-purple);
+    background: var(--soft-lavender);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1.2;
+}
+
+#scheduleScreen .schedule-subtask-card .schedule-task-kind {
+    color: var(--body-text);
+    background: var(--soft-blue);
+}
+
+#scheduleScreen .schedule-task-title-line {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+}
+
+#scheduleScreen .schedule-task-title-line .schedule-task-number {
+    font-size: 13px;
+}
+
+#scheduleScreen .schedule-subtask-list {
+    display: grid;
+    gap: 7px;
+    min-width: 0;
+}
+
+#scheduleScreen .schedule-subtask-disclosure {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+    margin-left: 12px;
+    padding-left: 10px;
+    border-left: 2px solid var(--soft-lavender);
+}
+
+#scheduleScreen .schedule-subtask-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: 34px;
+    margin: 0;
+    padding: 5px 8px;
+    border: 0;
+    border-radius: 8px;
+    color: var(--primary-purple);
+    background: var(--secondary-background);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 650;
+    text-align: left;
+    cursor: pointer;
+}
+
+#scheduleScreen .schedule-subtask-toggle:hover {
+    background: var(--soft-lavender);
+}
+
+#scheduleScreen .schedule-subtask-toggle:focus-visible {
+    outline: 2px solid var(--primary-purple);
+    outline-offset: 2px;
+}
+
+#scheduleScreen .schedule-subtask-chevron {
+    width: 8px;
+    height: 8px;
+    flex: 0 0 auto;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg) translateY(-2px);
+    transition: transform 180ms ease;
+}
+
+#scheduleScreen .schedule-subtask-toggle[aria-expanded="true"] .schedule-subtask-chevron {
+    transform: rotate(225deg) translate(-2px, -1px);
+}
+
+#scheduleScreen .schedule-subtask-count {
+    padding: 5px 8px;
+    color: var(--body-text);
+    font-size: 12px;
+}
+
+#scheduleScreen .schedule-subtask-panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    min-width: 0;
+    opacity: 0;
+    transition: grid-template-rows 220ms ease, opacity 160ms ease;
+}
+
+#scheduleScreen .schedule-subtask-panel.is-expanded {
+    grid-template-rows: 1fr;
+    opacity: 1;
+}
+
+#scheduleScreen .schedule-subtask-panel-inner {
+    min-height: 0;
+    overflow: hidden;
+}
+
+#scheduleScreen .schedule-subtask-panel .schedule-subtask-list {
+    margin: 0;
+    padding: 2px 0 2px 10px;
+}
+
+#scheduleScreen .schedule-task.schedule-subtask-card {
+    padding: 11px;
+    border-left: 2px solid var(--soft-lavender);
+    background: var(--secondary-background);
+}
+
+#scheduleScreen .schedule-task-heading,
+.saved-proposal-header,
+.replanning-change-title {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+}
+
+#scheduleScreen .schedule-task-heading > div {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+}
+
+#scheduleScreen .schedule-task-heading .schedule-task-title-group {
+    display: grid;
+    align-items: start;
+}
+
+#scheduleScreen .schedule-progress-summary {
+    color: var(--body-text);
+    font-size: 12px;
+}
+
+#scheduleScreen .schedule-progress-summary strong {
+    color: var(--primary-purple);
+}
+
+#scheduleScreen .schedule-task-number {
+    flex: 0 0 auto;
+    color: var(--primary-purple);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+#scheduleScreen .schedule-task-heading h3 {
+    min-width: 0;
+    margin: 0;
+    color: var(--heading-text);
+    font-size: 15px;
+    overflow-wrap: anywhere;
+}
+
+#scheduleScreen .schedule-task-status,
+.proposal-status-badge {
+    flex: 0 0 auto;
+    padding: 4px 8px;
+    border-radius: 999px;
+    color: var(--primary-purple);
+    background: var(--soft-blue);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+#scheduleScreen .schedule-progress-control {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 9px;
+    margin-top: 3px;
+}
+
+#scheduleScreen .schedule-progress-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    min-width: 0;
+}
+
+#scheduleScreen .schedule-progress-field label {
+    display: block;
+    grid-column: auto;
+    grid-row: auto;
+    margin: 0;
+    line-height: 1.35;
+}
+
+#scheduleScreen .schedule-progress-control small {
+    color: var(--body-text);
+    font-size: 11px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+#scheduleScreen .schedule-progress-control textarea {
+    min-height: 54px;
+    resize: vertical;
+}
+
+#scheduleScreen .schedule-progress-control button {
+    justify-self: start;
+    min-height: 36px;
+    margin: 0;
+    padding: 8px 13px;
+}
+
+#scheduleScreen .schedule-permission-hint,
+#scheduleScreen .schedule-unlinked-note {
+    margin: 0;
+    color: var(--body-text);
+    font-size: 11px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.feature3-feedback {
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    color: var(--body-text);
+    background: var(--secondary-background);
+    overflow-wrap: anywhere;
+}
+
+.feature3-feedback.is-error {
+    border-color: var(--error);
+    color: var(--error);
+    background: var(--error-background);
+}
+
+.schedule-empty-state {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 14px;
+    border: 1px dashed var(--border-color);
+    border-radius: 10px;
+    color: var(--body-text);
+    background: var(--white-card);
+}
+
+.replanning-proposal-list,
+.replanning-change-list {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+}
+
+.saved-replanning-proposal {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    background: var(--white-card);
+}
+
+.saved-proposal-header h3,
+.replanning-change-title h4 {
+    margin: 0;
+    color: var(--heading-text);
+    overflow-wrap: anywhere;
+}
+
+.saved-proposal-header p,
+.replanning-change-card p {
+    margin: 5px 0 0;
+    color: var(--body-text);
+    font-size: 13px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.proposal-status-approved { color: var(--success); background: var(--success-background); }
+.proposal-status-rejected { color: var(--body-text); background: var(--secondary-background); }
+.proposal-status-pending { color: var(--primary-purple); background: var(--soft-blue); }
+
+.replanning-change-card {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+    padding: 12px;
+    border-radius: 10px;
+    background: var(--secondary-background);
+}
+
+.replanning-change-title h4 { font-size: 14px; }
+.replanning-change-title > span { color: var(--primary-purple); font-size: 12px; font-weight: 600; text-align: right; }
+.replanning-change-card small { color: var(--body-text); font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; }
+.saved-replanning-proposal .proposal-actions { margin-top: 0; }
+.delay-saved-report[hidden] { display: none; }
+
+@media (max-width: 640px) {
+    #scheduleScreen .schedule-assignment-picker { grid-template-columns: 1fr; }
+    #scheduleScreen .schedule-subtask-disclosure { margin-left: 5px; padding-left: 8px; }
+    #scheduleScreen .schedule-progress-control button { width: 100%; }
+    .saved-proposal-header,
+    .replanning-change-title { flex-direction: column; }
+    .replanning-change-title > span { text-align: left; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #scheduleScreen .schedule-subtask-panel,
+    #scheduleScreen .schedule-subtask-chevron {
+        transition: none;
+    }
+}
+
 /* Shared typography scale for every TaskSync screen and theme */
 body,
 body :is(button, input, select, textarea) {
