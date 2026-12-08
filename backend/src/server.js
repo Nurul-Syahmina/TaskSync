@@ -13,6 +13,6 @@ async function start() {
   app.listen(port, () => console.log(`TaskSync API listening on port ${port}`));
 }
 start().catch((error) => {
-  console.error("Failed to start TaskSync API:", error.message);
+  console.error("Failed to start TaskSync API:", error);
   process.exit(1);
 });
